@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
@@ -7,24 +8,23 @@ import { z } from 'zod';
 import { RuleError } from '../game/engine';
 import { CLOSE_UNKNOWN, ROOM_CODE, type ServerMessage } from '../shared/protocol';
 import { RoomError } from './room';
-import { Rooms } from './rooms';
-import { clientMessageSchema, nameSchema, optionsSchema } from './schemas';
+import { Rooms, type Pace } from './rooms';
+import { clientMessageSchema, nameSchema, optionsSchema, tokenSchema } from './schemas';
 import { RoomStore } from './store';
 
-export interface AppOptions {
+export interface AppOptions extends Pace {
   dataDirectory: string;
   webDirectory: string;
-  /** How long bots think. Cards that are done with stay on the table almost as long. */
-  botDelayMs: number;
   logger?: boolean;
 }
 
-const HEARTBEAT_MS = 25_000;
+/** A phone without network says nothing, so whoever does not answer until the next ping is gone. */
+const HEARTBEAT_MS = 10_000;
 const CLEANUP_MS = 60 * 60 * 1000;
 const MAX_MESSAGE_BYTES = 16 * 1024;
 
 const createBody = z.object({ name: nameSchema, options: optionsSchema });
-const joinBody = z.object({ name: nameSchema });
+const joinBody = z.object({ name: nameSchema, token: tokenSchema });
 const roomParams = z.object({ code: z.string().toUpperCase().regex(ROOM_CODE) });
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -34,7 +34,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     trustProxy: true,
     bodyLimit: MAX_MESSAGE_BYTES,
   });
-  const rooms = new Rooms(new RoomStore(options.dataDirectory), options.botDelayMs);
+  const rooms = new Rooms(new RoomStore(options.dataDirectory), options);
   const cleanup = setInterval(() => rooms.removeIdle(), CLEANUP_MS);
   app.addHook('onClose', () => {
     clearInterval(cleanup);
@@ -65,7 +65,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       if (!body.success) return reply.code(400).send();
       const created = rooms.create(body.data.options);
       if (!created) return reply.code(503).send();
-      return reply.code(201).send({ code: created.code, token: created.room.join(body.data.name) });
+      const token = randomUUID();
+      created.room.join(body.data.name, token);
+      return reply.code(201).send({ code: created.code, token });
     },
   );
 
@@ -85,11 +87,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (!room) return reply.code(404).send();
     if (!body.success) return reply.code(400).send();
     try {
-      return await reply.code(201).send({ token: room.join(body.data.name) });
+      room.join(body.data.name, body.data.token);
     } catch (error) {
       if (error instanceof RoomError) return reply.code(409).send();
       throw error;
     }
+    return reply.code(204).send();
   });
 
   app.get('/api/rooms/:code/live', { websocket: true }, (socket, request) => {
@@ -114,14 +117,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     socket.on('message', (data: Buffer) => {
       const message = parseMessage(data);
       if (!message) return socket.close(1008);
-      if (message.type === 'hello') {
-        const disconnect = player ? null : room?.connect(message.token, send);
-        if (!disconnect) return socket.close(CLOSE_UNKNOWN);
-        player = { token: message.token, disconnect };
-        return;
-      }
-      if (!room || !player) return socket.close(CLOSE_UNKNOWN);
+      if (message.type === 'ping') return send({ type: 'pong' });
       try {
+        if (message.type === 'hello') {
+          const disconnect = player ? null : room?.connect(message.token, send);
+          if (!disconnect) return socket.close(CLOSE_UNKNOWN);
+          player = { token: message.token, disconnect };
+          return;
+        }
+        if (!room || !player) return socket.close(CLOSE_UNKNOWN);
         room.handle(player.token, message);
       } catch (error) {
         if (error instanceof RuleError || error instanceof RoomError) {

@@ -30,6 +30,7 @@
 }
 
 .dock {
+  position: relative;
   padding: 10px var(--gutter) calc(12px + env(safe-area-inset-bottom));
   border-top: 2px solid transparent;
   background: var(--felt-deep);

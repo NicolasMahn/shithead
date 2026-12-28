@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import type { Card } from '../../game/cards';
 import { cardsToThrowIn, choicesOf, faultOf, fits, openCardsOf, sourceOf } from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
-import type { ClientMessage, RoomView, ServerMessage } from '../../shared/protocol';
+import type { RoomView, ServerMessage, Wish } from '../../shared/protocol';
+import { BadConnection } from '../ui/BadConnection';
 import { BotLevelPicker } from '../ui/BotLevelPicker';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
@@ -23,18 +24,30 @@ interface Props {
   room: RoomView;
   game: PlayerView;
   refusal: Extract<ServerMessage, { type: 'refused' }>['reason'] | null;
-  isWaiting: boolean;
-  send: (message: ClientMessage) => void;
+  /** What the player asked for and the table does not show yet. */
+  wish: Wish | null;
+  send: (wish: Wish) => void;
+  isConnected: boolean;
   onLeave: () => void;
 }
 
 const NOTHING: ReadonlySet<number> = new Set();
 
-export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) {
+/** The cards that a move names. */
+function cardsIn(action: Action): ReadonlySet<number> {
+  if (action.type === 'play') return new Set(action.cards);
+  return action.type === 'swap' ? new Set([action.hand, action.open]) : NOTHING;
+}
+
+export function Table({ room, game, refusal, wish, isConnected, send, onLeave }: Props) {
   const [chosen, setChosen] = useState(NOTHING);
   const [sheet, setSheet] = useState<'menu' | 'rules' | 'leave' | null>(null);
   /** The move in which the player asked to take the pile although they could play. */
   const [askedAt, setAskedAt] = useState<number | null>(null);
+
+  const isWaiting = wish !== null;
+  /** Cards stay raised until they are where the player wants them. */
+  const raised = wish?.type === 'play' ? cardsIn(wish.action) : chosen;
 
   const { status, seat, hand, options, pile, move } = game;
   const isSwapping = status.phase === 'swap' && !status.ready.includes(seat);
@@ -53,13 +66,12 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
   }, [isDue]);
 
   const act = (action: Action) => {
-    if (isWaiting) return;
     send({ type: 'play', move, action });
     setChosen(NOTHING);
     setAskedAt(null);
   };
 
-  const selected = [...hand, ...openCardsOf(game)].filter(({ id }) => chosen.has(id));
+  const selected = [...hand, ...openCardsOf(game)].filter(({ id }) => raised.has(id));
   const chooseToPlay = (card: Card) => {
     const after = new Set(chosen);
     if (after.delete(card.id)) return setChosen(after);
@@ -78,7 +90,11 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
       act({ type: 'swap', hand: held.id, open: open.id });
     }
   };
-  const choose = isSwapping ? chooseToSwap : chooseToPlay;
+  const choose = (card: Card) => {
+    if (isWaiting) return;
+    if (isSwapping) chooseToSwap(card);
+    else chooseToPlay(card);
+  };
 
   const play: Action = { type: 'play', cards: selected.map(({ id }) => id) };
   const fault = selected.length > 0 && !isSwapping ? faultOf(game, play) : null;
@@ -117,11 +133,14 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
       <Center view={game} seats={room.seats} onPile={canPlay ? () => act(play) : null} />
 
       <section className={styles.dock} aria-label="Deine Karten">
+        {(!isConnected || isWaiting) && (
+          <BadConnection isAbove isMoveKept={wish?.type === 'play'} />
+        )}
         {own && (
           <div className={styles.own} data-place={`seat-${seat}`}>
             <OwnTableCards
               table={own}
-              selected={chosen}
+              selected={raised}
               fitting={source === 'open' ? fitting : null}
               onOpen={isSwapping || source === 'open' ? choose : null}
               onBlind={
@@ -135,7 +154,11 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
         {absent >= 0 && (
           <div className={styles.absent}>
             <span>{nameOf(room.seats, absent)} ist nicht verbunden.</span>
-            <button type="button" onClick={() => send({ type: 'standIn', seat: absent })}>
+            <button
+              type="button"
+              disabled={isWaiting}
+              onClick={() => send({ type: 'standIn', seat: absent })}
+            >
               Bot spielen lassen
             </button>
           </div>
@@ -151,7 +174,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
           <div className={styles.hand}>
             <Hand
               hand={sortedHand(hand, options)}
-              selected={chosen}
+              selected={raised}
               fitting={fitting}
               onToggle={choose}
             />
@@ -190,6 +213,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
             {room.seats.some((other) => other?.kind === 'bot') && (
               <BotLevelPicker
                 level={room.botLevel}
+                isDisabled={isWaiting}
                 onChange={(level) => send({ type: 'botLevel', level })}
               />
             )}
@@ -212,8 +236,9 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
       {sheet === 'leave' && (
         <Sheet label="Tisch verlassen" onClose={() => setSheet(null)}>
           <div className={styles.sheet}>
+            {!isConnected && <BadConnection />}
             <p>Ein Bot spielt für dich weiter.</p>
-            <Button tone="primary" disabled={isWaiting} onClick={onLeave}>
+            <Button tone="primary" disabled={!isConnected} onClick={onLeave}>
               Tisch verlassen
             </Button>
           </div>
@@ -226,6 +251,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
           shithead={status.shithead}
           send={send}
           isWaiting={isWaiting}
+          isConnected={isConnected}
           onLeave={onLeave}
         />
       )}

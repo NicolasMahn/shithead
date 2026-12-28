@@ -1,0 +1,29 @@
+.note {
+  position: fixed;
+  inset: calc(12px + env(safe-area-inset-top)) 0 auto;
+  z-index: 10;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin-inline: auto;
+  padding: 6px 16px;
+  border-radius: var(--radius);
+  background: var(--warning);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  animation: appear 0.2s 1.2s backwards;
+  pointer-events: none;
+}
+
+.note[data-above='true'] {
+  position: absolute;
+  inset: auto 0 calc(100% + 10px);
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+}

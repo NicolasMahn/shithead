@@ -18,7 +18,11 @@ function goTo(path: string) {
 export function App() {
   const path = useSyncExternalStore(subscribeToAddress, () => window.location.pathname);
   const code = path.slice(1).toUpperCase();
-  return ROOM_CODE.test(code) ? <Table key={code} code={code} /> : <Home onSeated={enter} />;
+  return ROOM_CODE.test(code) ? (
+    <Table key={code} code={code} />
+  ) : (
+    <Home onSeated={enter} onVisit={(table) => goTo(`/${table}`)} />
+  );
 }
 
 function enter(code: string, token: string, name: string) {

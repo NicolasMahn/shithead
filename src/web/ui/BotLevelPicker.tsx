@@ -6,10 +6,11 @@ const NAMES: Record<BotLevel, string> = { easy: 'Leicht', normal: 'Mittel', hard
 
 interface Props {
   level: BotLevel;
+  isDisabled: boolean;
   onChange: (level: BotLevel) => void;
 }
 
-export function BotLevelPicker({ level, onChange }: Props) {
+export function BotLevelPicker({ level, isDisabled, onChange }: Props) {
   return (
     <div className={styles.picker} role="radiogroup" aria-label="Stärke der Bots">
       <Bot size={22} aria-hidden="true" />
@@ -19,6 +20,7 @@ export function BotLevelPicker({ level, onChange }: Props) {
           type="button"
           role="radio"
           aria-checked={option === level}
+          disabled={isDisabled}
           onClick={() => onChange(option)}
         >
           {NAMES[option]}
