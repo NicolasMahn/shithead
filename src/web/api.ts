@@ -7,13 +7,17 @@ type Answer<T> = { outcome: 'ok'; body: T } | { outcome: 'refused' | 'unreachabl
 const GIVE_UP_MS = 10_000;
 const RETRY_MS = 2000;
 
-async function request<T>(path: string, body?: unknown): Promise<Answer<T>> {
+async function request<T>(path: string, body?: unknown, visit?: AbortSignal): Promise<Answer<T>> {
+  const attempt = new AbortController();
+  const end = () => attempt.abort();
+  const timer = setTimeout(end, GIVE_UP_MS);
+  visit?.addEventListener('abort', end);
   try {
     const response = await fetch(path, {
       method: body ? 'POST' : 'GET',
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: body ? JSON.stringify(body) : null,
-      signal: AbortSignal.timeout(GIVE_UP_MS),
+      signal: attempt.signal,
     });
     // While the server restarts, the proxy answers for it. Too many requests are fine later.
     if (response.status >= 500 || response.status === 429) return { outcome: 'unreachable' };
@@ -22,15 +26,18 @@ async function request<T>(path: string, body?: unknown): Promise<Answer<T>> {
     return { outcome: 'ok', body: (text ? JSON.parse(text) : null) as T };
   } catch {
     return { outcome: 'unreachable' };
+  } finally {
+    clearTimeout(timer);
+    visit?.removeEventListener('abort', end);
   }
 }
 
-/** Asks until there is an answer. Only for what may arrive twice. */
-async function insist<T>(signal: AbortSignal, path: string, body?: unknown): Promise<Answer<T>> {
-  let answer = await request<T>(path, body);
-  while (answer.outcome === 'unreachable' && !signal.aborted) {
+/** Asks until there is an answer or the visit ends. Only for what may arrive twice. */
+async function insist<T>(visit: AbortSignal, path: string, body?: unknown): Promise<Answer<T>> {
+  let answer = await request<T>(path, body, visit);
+  while (answer.outcome === 'unreachable' && !visit.aborted) {
     await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
-    if (!signal.aborted) answer = await request<T>(path, body);
+    if (!visit.aborted) answer = await request<T>(path, body, visit);
   }
   return answer;
 }
@@ -42,13 +49,13 @@ export async function openTable(name: string, options: TableOptions) {
 }
 
 /** Whether there was a seat left. The token becomes the player's secret. */
-export async function joinTable(code: string, name: string, token: string, signal: AbortSignal) {
-  const answer = await insist<null>(signal, `/api/rooms/${code}/players`, { name, token });
+export async function joinTable(code: string, name: string, token: string, visit: AbortSignal) {
+  const answer = await insist<null>(visit, `/api/rooms/${code}/players`, { name, token });
   return answer.outcome === 'ok';
 }
 
 /** Null if there is no such table. */
-export async function invitationTo(code: string, signal: AbortSignal) {
-  const answer = await insist<RoomInvitation>(signal, `/api/rooms/${code}`);
+export async function invitationTo(code: string, visit: AbortSignal) {
+  const answer = await insist<RoomInvitation>(visit, `/api/rooms/${code}`);
   return answer.outcome === 'ok' ? answer.body : null;
 }
