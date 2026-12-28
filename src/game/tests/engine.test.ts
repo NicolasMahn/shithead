@@ -151,6 +151,36 @@ test('whoever completes four of a kind may do so out of turn and plays next', ()
   refuses(without, 2, playing('9c 9h'), 'notYourTurn');
 });
 
+test('a bomb of four from the hand goes on everything, for those who wait only if the table wants it', () => {
+  const setup = { players: ['5c 5d 5h 5s 9c', '6c 6d 6h 6s Jc', '4c'], pile: 'Kd' };
+  const game = table(setup);
+  refuses(game, 0, playing('5c 5d 5h'), 'tooLow');
+  const own = play(game, 0, playing('5c 5d 5h 5s'));
+  assert.ok(isSettling(own));
+  assert.equal(turnOf(settle(own)), 0);
+
+  assert.equal(codesOf(cardsToThrowIn(viewFor(game, 1))), '6c 6d 6h 6s');
+  refuses(game, 1, playing('6c 6d 6h'), 'notYourTurn');
+  assert.equal(turnOf(settle(play(game, 1, playing('6c 6d 6h 6s')))), 1);
+  const without = table({ ...setup, options: { throwingIn: false } });
+  refuses(without, 1, playing('6c 6d 6h 6s'), 'notYourTurn');
+  assert.ok(isSettling(play(without, 0, playing('5c 5d 5h 5s'))));
+});
+
+test('the last cards in hand go together with the same ones that lie open', () => {
+  const setup = { players: ['9c 9d|9h Kc 9s|4c 4d 4h', 'Jh'], pile: '6d' };
+  const game = table(setup);
+  refuses(game, 0, playing('9c 9h'), 'handFirst');
+  refuses(game, 0, playing('9h'), 'handFirst');
+  refuses(game, 0, playing('Kc'), 'handFirst');
+  assert.equal(pileOf(play(game, 0, playing('9c 9d 9h'))), '6d 9c 9d 9h');
+  assert.ok(isSettling(play(game, 0, playing('9c 9d 9h 9s'))));
+  // Another card in hand, or one that is still to be drawn, comes first.
+  const more = table({ players: ['9c 5d|9h Kc', 'Jh'], pile: '6d' });
+  refuses(more, 0, playing('9c 9h'), 'handFirst');
+  refuses(table({ ...setup, stock: 1 }), 0, playing('9c 9d 9h'), 'handFirst');
+});
+
 test('taking the pile ends the turn, and there has to be one', () => {
   const game = table({ players: ['5c', '9h Kh', '4s'], pile: 'Qc 9d' });
   const after = play(game, 0, { type: 'take' });

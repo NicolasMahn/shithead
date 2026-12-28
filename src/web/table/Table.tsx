@@ -1,7 +1,15 @@
 import { BookOpen, LogOut, Menu, MoveLeft, MoveRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Card } from '../../game/cards';
-import { cardsToThrowIn, choicesOf, faultOf, fits, openCardsOf, sourceOf } from '../../game/rules';
+import {
+  cardsToThrowIn,
+  choicesOf,
+  faultOf,
+  isBomb,
+  openCardsOf,
+  playableCards,
+  sourceOf,
+} from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
 import type { ClientMessage, RoomView, ServerMessage } from '../../shared/protocol';
 import { BotLevelPicker } from '../ui/BotLevelPicker';
@@ -37,6 +45,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
   const [askedAt, setAskedAt] = useState<number | null>(null);
 
   const { status, seat, hand, options, pile, move } = game;
+  const open = openCardsOf(game);
   const isSwapping = status.phase === 'swap' && !status.ready.includes(seat);
   const isTurn = status.phase === 'play' && status.turn === seat;
   const isDue = isSwapping || isTurn;
@@ -59,7 +68,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
     setAskedAt(null);
   };
 
-  const selected = [...hand, ...openCardsOf(game)].filter(({ id }) => chosen.has(id));
+  const selected = [...hand, ...open].filter(({ id }) => chosen.has(id));
   const chooseToPlay = (card: Card) => {
     const after = new Set(chosen);
     if (after.delete(card.id)) return setChosen(after);
@@ -85,9 +94,8 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
   const canPlay = selected.length > 0 && fault === null && !isSwapping && !isWaiting;
 
   const throwable = cardsToThrowIn(game);
-  const playable = isTurn
-    ? choicesOf(game).filter(({ rank }) => fits(rank, pile, options))
-    : throwable;
+  const playable = playableCards(game);
+  const canChooseOpen = isSwapping || choicesOf(game).some((card) => open.includes(card));
   const fitting = isTurn || throwable.length > 0 ? new Set(playable.map(({ id }) => id)) : null;
 
   const canTake = isTurn && pile.length > 0 && !isWaiting;
@@ -122,8 +130,8 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
             <OwnTableCards
               table={own}
               selected={chosen}
-              fitting={source === 'open' ? fitting : null}
-              onOpen={isSwapping || source === 'open' ? choose : null}
+              fitting={canChooseOpen ? fitting : null}
+              onOpen={canChooseOpen ? choose : null}
               onBlind={
                 isTurn && source === 'blind' && !isWaiting
                   ? (index) => act({ type: 'reveal', index })
@@ -173,7 +181,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
                 disabled={!canPlay}
                 onClick={() => act(play)}
               >
-                {throwable.length > 0 ? 'Reinwerfen' : 'Legen'}
+                {isBomb(selected) ? 'Bombe werfen' : throwable.length > 0 ? 'Reinwerfen' : 'Legen'}
               </Button>
               <Button tone={isStuck ? 'primary' : 'plain'} disabled={!canTake} onClick={take}>
                 {isAsking ? 'Ja, nehmen' : 'Stapel nehmen'}
