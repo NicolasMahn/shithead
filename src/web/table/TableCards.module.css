@@ -1,0 +1,50 @@
+/* The backs look out above the open cards, so everybody sees that there are two in each place. */
+.row {
+  --peek: calc(var(--card) * 0.24);
+  display: flex;
+  gap: calc(var(--card) * 0.12);
+}
+
+.slot {
+  position: relative;
+  display: block;
+  width: var(--card);
+  height: calc(var(--card) * 1.42 + var(--peek));
+}
+
+.blind,
+.open {
+  position: absolute;
+  left: 0;
+  display: block;
+  border-radius: calc(var(--card) * 0.11);
+}
+
+.blind {
+  top: 0;
+}
+
+.open {
+  top: var(--peek);
+}
+
+.blind:enabled > * {
+  outline: 2.5px solid var(--brass);
+  outline-offset: 1px;
+}
+
+.open > * {
+  transition:
+    filter 0.15s,
+    transform 0.12s ease-out;
+}
+
+.open[data-fits='false'][aria-pressed='false'] > * {
+  filter: brightness(0.68);
+}
+
+.open[aria-pressed='true'] > * {
+  outline: 2.5px solid var(--brass);
+  outline-offset: -1px;
+  transform: translateY(-9px);
+}

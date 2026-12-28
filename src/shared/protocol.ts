@@ -1,0 +1,55 @@
+import type { BotLevel } from '../game/levels';
+import type { Seat, TableOptions } from '../game/options';
+import type { Fault } from '../game/rules';
+import type { Action, PlayerView } from '../game/types';
+
+export const ROOM_CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/;
+
+/** A connection says `hello` first. Everything after that comes from the player it named. */
+export type ClientMessage =
+  | { type: 'hello'; token: string }
+  | { type: 'sit'; seat: Seat }
+  | { type: 'start' }
+  /** `move` is the one the player was looking at. Whoever is too late does not play on a new pile. */
+  | { type: 'play'; move: number; action: Action }
+  /** Go on after a round. */
+  | { type: 'nextRound' }
+  | { type: 'botLevel'; level: BotLevel }
+  | { type: 'standIn'; seat: Seat }
+  | { type: 'leave' };
+
+export type RoomFault =
+  'roomFull' | 'seatTaken' | 'gameRunning' | 'gameNotRunning' | 'playerIsHere';
+
+export type ServerMessage =
+  { type: 'room'; room: RoomView } | { type: 'refused'; reason: Fault | RoomFault };
+
+export interface SeatView {
+  name: string;
+  kind: 'human' | 'bot';
+  /** Bots are always here. */
+  connected: boolean;
+  /** A bot plays for this absent human until they are back. */
+  standIn: boolean;
+}
+
+export interface RoomView {
+  code: string;
+  options: TableOptions;
+  seat: Seat;
+  seats: (SeatView | null)[];
+  game: PlayerView | null;
+  botLevel: BotLevel;
+  /** Players who want to go on after a round. */
+  ready: Seat[];
+}
+
+/** What somebody with the link sees before they join. */
+export interface RoomInvitation {
+  options: TableOptions;
+  names: string[];
+  canJoin: boolean;
+}
+
+/** The server closes a connection with this code when the table or the player is unknown. */
+export const CLOSE_UNKNOWN = 4404;

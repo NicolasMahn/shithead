@@ -1,0 +1,234 @@
+import { BookOpen, LogOut, Menu, MoveLeft, MoveRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { Card } from '../../game/cards';
+import { cardsToThrowIn, choicesOf, faultOf, fits, openCardsOf, sourceOf } from '../../game/rules';
+import type { Action, PlayerView } from '../../game/types';
+import type { ClientMessage, RoomView, ServerMessage } from '../../shared/protocol';
+import { BotLevelPicker } from '../ui/BotLevelPicker';
+import { Button } from '../ui/Button';
+import { Sheet } from '../ui/Sheet';
+import { Center } from './Center';
+import { FAULT_TEXTS } from './faults';
+import { Hand } from './Hand';
+import { hintFor } from './hint';
+import { nameOf, sortedHand } from './presentation';
+import { RoundOver } from './RoundOver';
+import { Rules } from './Rules';
+import { Seats } from './Seats';
+import styles from './Table.module.css';
+import { OwnTableCards } from './TableCards';
+import { Tally } from './Tally';
+
+interface Props {
+  room: RoomView;
+  game: PlayerView;
+  refusal: Extract<ServerMessage, { type: 'refused' }>['reason'] | null;
+  isWaiting: boolean;
+  send: (message: ClientMessage) => void;
+  onLeave: () => void;
+}
+
+const NOTHING: ReadonlySet<number> = new Set();
+
+export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) {
+  const [chosen, setChosen] = useState(NOTHING);
+  const [sheet, setSheet] = useState<'menu' | 'rules' | 'leave' | null>(null);
+  /** The move in which the player asked to take the pile although they could play. */
+  const [askedAt, setAskedAt] = useState<number | null>(null);
+
+  const { status, seat, hand, options, pile, move } = game;
+  const isSwapping = status.phase === 'swap' && !status.ready.includes(seat);
+  const isTurn = status.phase === 'play' && status.turn === seat;
+  const isDue = isSwapping || isTurn;
+  const source = sourceOf(game);
+  const own = game.tables[seat];
+
+  useEffect(() => {
+    document.title = isDue ? 'Du bist dran! · Shithead' : 'Shithead';
+    // Browsers refuse to vibrate, loudly, before the first tap.
+    if (isDue && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(60);
+    return () => {
+      document.title = 'Shithead';
+    };
+  }, [isDue]);
+
+  const act = (action: Action) => {
+    if (isWaiting) return;
+    send({ type: 'play', move, action });
+    setChosen(NOTHING);
+    setAskedAt(null);
+  };
+
+  const selected = [...hand, ...openCardsOf(game)].filter(({ id }) => chosen.has(id));
+  const chooseToPlay = (card: Card) => {
+    const after = new Set(chosen);
+    if (after.delete(card.id)) return setChosen(after);
+    // Only equal cards go together, so another rank is a new choice.
+    const isSameRank = selected.every(({ rank }) => rank === card.rank);
+    setChosen(isSameRank ? after.add(card.id) : new Set([card.id]));
+  };
+  /** The second card, from the other side, completes the exchange. */
+  const chooseToSwap = (card: Card) => {
+    const [other] = selected;
+    const isHeld = hand.includes(card);
+    if (!other || hand.includes(other) === isHeld) {
+      setChosen(other === card ? NOTHING : new Set([card.id]));
+    } else {
+      const [held, open] = isHeld ? [card, other] : [other, card];
+      act({ type: 'swap', hand: held.id, open: open.id });
+    }
+  };
+  const choose = isSwapping ? chooseToSwap : chooseToPlay;
+
+  const play: Action = { type: 'play', cards: selected.map(({ id }) => id) };
+  const fault = selected.length > 0 && !isSwapping ? faultOf(game, play) : null;
+  const canPlay = selected.length > 0 && fault === null && !isSwapping && !isWaiting;
+
+  const throwable = cardsToThrowIn(game);
+  const playable = isTurn
+    ? choicesOf(game).filter(({ rank }) => fits(rank, pile, options))
+    : throwable;
+  const fitting = isTurn || throwable.length > 0 ? new Set(playable.map(({ id }) => id)) : null;
+
+  const canTake = isTurn && pile.length > 0 && !isWaiting;
+  const isStuck = canTake && source !== 'blind' && playable.length === 0;
+  const isAsking = canTake && askedAt === move;
+  const take = () => (isStuck || isAsking ? act({ type: 'take' }) : setAskedAt(move));
+
+  const absent = room.seats.findIndex((other) => other && !other.connected && !other.standIn);
+
+  return (
+    <main className={styles.table} data-turn={isDue}>
+      <header className={styles.top}>
+        <Seats view={game} seats={room.seats} />
+        <div className={styles.corner}>
+          <button type="button" onClick={() => setSheet('menu')} aria-label="Menü">
+            <Menu size={24} />
+          </button>
+          {options.turningJack &&
+            (game.direction === 1 ? (
+              <MoveRight size={24} aria-label="Es geht nach rechts weiter" />
+            ) : (
+              <MoveLeft size={24} aria-label="Es geht nach links weiter" />
+            ))}
+        </div>
+      </header>
+
+      <Center view={game} seats={room.seats} onPile={canPlay ? () => act(play) : null} />
+
+      <section className={styles.dock} aria-label="Deine Karten">
+        {own && (
+          <div className={styles.own} data-place={`seat-${seat}`}>
+            <OwnTableCards
+              table={own}
+              selected={chosen}
+              fitting={source === 'open' ? fitting : null}
+              onOpen={isSwapping || source === 'open' ? choose : null}
+              onBlind={
+                isTurn && source === 'blind' && !isWaiting
+                  ? (index) => act({ type: 'reveal', index })
+                  : null
+              }
+            />
+          </div>
+        )}
+        {absent >= 0 && (
+          <div className={styles.absent}>
+            <span>{nameOf(room.seats, absent)} ist nicht verbunden.</span>
+            <button type="button" onClick={() => send({ type: 'standIn', seat: absent })}>
+              Bot spielen lassen
+            </button>
+          </div>
+        )}
+        <p className={styles.hint} role="status">
+          {refusal
+            ? FAULT_TEXTS[refusal]
+            : isAsking
+              ? 'Du könntest noch etwas legen. Wirklich nehmen?'
+              : hintFor(game, room.seats, fault)}
+        </p>
+        {hand.length > 0 && (
+          <div className={styles.hand}>
+            <Hand
+              hand={sortedHand(hand, options)}
+              selected={chosen}
+              fitting={fitting}
+              onToggle={choose}
+            />
+          </div>
+        )}
+        <div className={styles.actions}>
+          {status.phase === 'swap' ? (
+            <Button
+              tone="primary"
+              disabled={!isSwapping || isWaiting}
+              onClick={() => act({ type: 'ready' })}
+            >
+              Fertig getauscht
+            </Button>
+          ) : (
+            <>
+              <Button
+                tone={canPlay ? 'primary' : 'plain'}
+                disabled={!canPlay}
+                onClick={() => act(play)}
+              >
+                {throwable.length > 0 ? 'Reinwerfen' : 'Legen'}
+              </Button>
+              <Button tone={isStuck ? 'primary' : 'plain'} disabled={!canTake} onClick={take}>
+                {isAsking ? 'Ja, nehmen' : 'Stapel nehmen'}
+              </Button>
+            </>
+          )}
+        </div>
+      </section>
+
+      {sheet === 'menu' && (
+        <Sheet label="Menü" onClose={() => setSheet(null)}>
+          <div className={styles.sheet}>
+            <Tally view={game} seats={room.seats} />
+            {room.seats.some((other) => other?.kind === 'bot') && (
+              <BotLevelPicker
+                level={room.botLevel}
+                onChange={(level) => send({ type: 'botLevel', level })}
+              />
+            )}
+            <Button onClick={() => setSheet('rules')}>
+              <BookOpen size={18} />
+              Regeln
+            </Button>
+            <Button onClick={() => setSheet('leave')}>
+              <LogOut size={18} />
+              Tisch verlassen
+            </Button>
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'rules' && (
+        <Sheet label="Regeln" onClose={() => setSheet(null)}>
+          <Rules options={options} />
+        </Sheet>
+      )}
+      {sheet === 'leave' && (
+        <Sheet label="Tisch verlassen" onClose={() => setSheet(null)}>
+          <div className={styles.sheet}>
+            <p>Ein Bot spielt für dich weiter.</p>
+            <Button tone="primary" disabled={isWaiting} onClick={onLeave}>
+              Tisch verlassen
+            </Button>
+          </div>
+        </Sheet>
+      )}
+      {status.phase === 'over' && (
+        <RoundOver
+          room={room}
+          game={game}
+          shithead={status.shithead}
+          send={send}
+          isWaiting={isWaiting}
+          onLeave={onLeave}
+        />
+      )}
+    </main>
+  );
+}

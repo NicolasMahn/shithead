@@ -1,0 +1,73 @@
+.hand {
+  --card: 58px;
+  --row: 54px;
+  container-type: inline-size;
+}
+
+.cards {
+  /* Overlapping cards share the room beside the last one. Cards with a gap each need their own. */
+  --overlapping: calc((100cqw - var(--card)) / max(var(--count) - 1, 1));
+  --apart: max(var(--card), 100cqw / var(--count));
+  --step: clamp(29px, min(var(--overlapping), var(--apart)) - 0.1px, var(--card) + 5px);
+  min-height: calc(var(--card) * 1.42 + 14px);
+  /* Inline boxes instead of flex items, because only text can balance its lines. */
+  padding-top: 14px;
+  padding-right: max(0px, var(--card) - var(--step));
+  padding-bottom: calc(var(--card) * 1.42 - var(--row));
+  font-size: 0;
+  letter-spacing: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.slot {
+  position: relative;
+  display: inline-block;
+  width: var(--step);
+  height: var(--row);
+  text-align: left;
+  vertical-align: top;
+}
+
+.lift,
+.travel {
+  position: relative;
+  display: block;
+  width: var(--card);
+}
+
+.lift {
+  transition: transform 0.12s ease-out;
+}
+
+.travel > * {
+  transition: filter 0.15s;
+}
+
+.slot[data-fits='false'][aria-pressed='false'] .travel > * {
+  filter: brightness(0.68);
+}
+
+.slot[aria-pressed='true'] .lift {
+  transform: translateY(-13px);
+}
+
+.slot[aria-pressed='true'] .travel > * {
+  outline: 2.5px solid var(--brass);
+  outline-offset: -1px;
+}
+
+.slot:focus-visible {
+  outline: none;
+}
+
+.slot:focus-visible .travel > * {
+  outline: 3px solid var(--sky);
+}
+
+@media (min-width: 760px) {
+  .hand {
+    --card: 74px;
+    --row: 72px;
+  }
+}

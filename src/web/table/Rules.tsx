@@ -1,0 +1,70 @@
+import type { TableOptions } from '../../game/options';
+import styles from './sheets.module.css';
+
+/** The rules of this table. What it left out is not mentioned. */
+export function Rules({ options }: { options: TableOptions }) {
+  const { invisibleThree, lowerSeven, skippingEight, turningJack, throwingIn } = options;
+  return (
+    <div className={styles.rules}>
+      <p>
+        Werde alle Karten los. Wer am Ende als Einziger noch welche hat, ist der <b>Shithead</b>.
+      </p>
+      <h2>Vor dem Spiel</h2>
+      <p>
+        Jeder hat drei verdeckte Karten, drei offene darauf und drei auf der Hand. Tausche deine
+        besten Karten nach vorne, die brauchst du am Schluss. Wer die niedrigste Karte auf der Hand
+        hat, fängt an. Karten, die immer passen, zählen dabei nicht.
+      </p>
+      <h2>Legen</h2>
+      <p>
+        Leg eine Karte, die mindestens so hoch ist wie die oberste, oder mehrere gleiche auf einmal.
+        Danach ziehst du auf drei Karten nach, solange der Nachziehstapel reicht. Wenn nichts passt,
+        nimmst du den ganzen Stapel, und der Nächste ist dran.
+      </p>
+      <h2>Besondere Karten</h2>
+      <dl className={styles.specials}>
+        <dt>2</dt>
+        <dd>Passt immer. Danach passt alles.</dd>
+        {invisibleThree && (
+          <>
+            <dt>3</dt>
+            <dd>Passt immer und ist unsichtbar. Es zählt die Karte darunter.</dd>
+          </>
+        )}
+        {lowerSeven && (
+          <>
+            <dt>7</dt>
+            <dd>Danach passt nur eine 7 oder niedriger.</dd>
+          </>
+        )}
+        {skippingEight && (
+          <>
+            <dt>8</dt>
+            <dd>Der Nächste setzt aus, bei zwei Achten die nächsten zwei.</dd>
+          </>
+        )}
+        <dt>10</dt>
+        <dd>Passt immer und verbrennt den Stapel. Du bist noch mal dran.</dd>
+        {turningJack && (
+          <>
+            <dt>B</dt>
+            <dd>Die Richtung dreht sich um.</dd>
+          </>
+        )}
+      </dl>
+      <h2>Vier gleiche</h2>
+      <p>
+        Liegen oben vier gleiche Karten, verbrennt der Stapel, und wer die letzte gelegt hat, ist
+        noch mal dran.
+        {throwingIn &&
+          ' Wer die vier vollmachen kann, darf das jederzeit tun, auch wenn er nicht dran ist.'}
+      </p>
+      <h2>Das Ende</h2>
+      <p>
+        Sind Hand und Nachziehstapel leer, spielst du deine offenen Karten, danach die verdeckten,
+        eine nach der anderen und ohne sie vorher anzusehen. Dauert eine Runde sehr lange, verbrennt
+        der Stapel, statt dass ihn jemand nehmen muss.
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,31 @@
+.fan {
+  --card: 82px;
+  position: relative;
+  width: 280px;
+  height: 142px;
+  margin: 0 auto;
+}
+
+.card {
+  position: absolute;
+  top: 18px;
+  left: calc(50% - var(--card) / 2);
+  transform: rotate(calc((var(--place) - 2) * 13deg));
+  transform-origin: 50% 190%;
+}
+
+.card:nth-child(1) {
+  --place: 0;
+}
+.card:nth-child(2) {
+  --place: 1;
+}
+.card:nth-child(3) {
+  --place: 2;
+}
+.card:nth-child(4) {
+  --place: 3;
+}
+.card:nth-child(5) {
+  --place: 4;
+}

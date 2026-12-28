@@ -2,4 +2,42 @@
 
 # Shithead
 
-Created in [T3 Code](https://t3.codes).
+The card game with a loser and no winner, for two to six people, each on their own phone. It runs at [shithead.nicolas-mahn.de](https://shithead.nicolas-mahn.de): open a table, send the link, and bots take the seats that stay empty.
+
+## The rules that differ
+
+The app explains all rules in German (the menu at the table). Every family plays this game differently, so these are the ones to know before changing something:
+
+- A 2 resets the pile and a 10 burns it, at every table. Both go on everything, also on a 7.
+- A 3 is invisible, only a 7 or lower goes on a 7, and an 8 makes one player miss their turn. Jacks can turn the direction around, but only if the table wants it. Each table switches these on or off.
+- Four equal cards on top burn the pile. Whoever can complete them may do so when it is not their turn, and plays next.
+- Whoever takes the pile is done, and the next player plays.
+- The lowest card in any hand begins, not counting the ones that go on everything (2, 10 and an invisible 3). The table names it, as people do when they find out who has it.
+- Six players use two decks.
+- After 100 moves per player, piles burn instead of being taken. The rules alone allow rounds without an end, where nobody has a choice and the same cards go around forever.
+
+## How it is built
+
+| Folder       | What it does                                                                        |
+| ------------ | ----------------------------------------------------------------------------------- |
+| `src/game`   | The rules as pure functions, and the bots. Knows nothing about network or screen.   |
+| `src/server` | Tables, seats and connections. Deals the cards and judges every move.               |
+| `src/web`    | The React interface. Uses the same rule checks to explain a move before it is made. |
+| `src/shared` | The messages between the two.                                                       |
+
+ESLint enforces these borders. The browser only ever receives what its player may see (`viewFor`), and the bots decide from the same view. Nobody can look at a face-down card, not even its owner.
+
+Each table is a small JSON file in `DATA_DIR`, so games survive a restart. Tables nobody used for 14 days are deleted. When the saved shape changes, raise `FORMAT` in `src/server/store.ts`.
+
+## Working on it
+
+```sh
+npm install
+npm run dev        # http://127.0.0.1:5200
+npm run check      # types, lint, formatting
+npm test           # rules, whole games between bots, how strong they are, and the server over real connections
+npm run test:e2e   # the interface in a browser
+npm run deploy     # checks, builds, ships, and confirms the new version answers
+```
+
+`npm run deploy` needs access to the Hetzner server and a clean working tree. The game shares the web server with other sites and costs nothing extra. Its address is one small file in the [devops](https://github.com/NicolasMahn/devops) repository, which owns that server's Caddy.

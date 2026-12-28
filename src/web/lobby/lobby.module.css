@@ -1,0 +1,128 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  width: min(400px, 100%);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+}
+
+.wordmark {
+  margin-bottom: 4px;
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-align: center;
+}
+
+.lead {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+}
+
+.join {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding-top: 20px;
+  border-top: 1px solid var(--felt-line);
+}
+
+.input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--felt-line);
+  border-radius: var(--radius);
+  background: var(--felt-deep);
+}
+
+.input::placeholder {
+  color: var(--text-soft);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 4px;
+  color: var(--text-soft);
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.note {
+  color: var(--text-soft);
+  font-size: 15px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.problem {
+  color: var(--warning);
+  text-align: center;
+}
+
+.back {
+  min-height: 44px;
+  color: var(--text-soft);
+  line-height: 44px;
+  text-align: center;
+}
+
+.code {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+  text-align: center;
+}
+
+.seats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  list-style: none;
+}
+
+.taken,
+.free {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+}
+
+.taken {
+  background: var(--felt-raised);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.taken[data-me='true'] {
+  background: var(--brass);
+  color: var(--brass-ink);
+}
+
+.free {
+  border: 1.5px dashed var(--felt-line);
+  color: var(--text-soft);
+}
