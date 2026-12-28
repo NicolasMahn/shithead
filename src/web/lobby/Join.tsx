@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RoomInvitation } from '../../shared/protocol';
 import { invitationTo, joinTable } from '../api';
 import { forgetSeat, rememberedName, rememberSeat } from '../memory';
-import { BadConnection } from '../ui/BadConnection';
+import { BadConnection, StatusLine } from '../ui/BadConnection';
 import { Button } from '../ui/Button';
 import { CardFan } from './CardFan';
 import styles from './lobby.module.css';
@@ -64,14 +64,15 @@ export function Join({ code, onSeated, onHome }: Props) {
 
   return (
     <main className={styles.page}>
-      {isBusy && <BadConnection />}
       <CardFan />
       <p className={styles.lead}>
         {invitation.names.length > 0
           ? `${new Intl.ListFormat('de').format(invitation.names)} ${invitation.names.length > 1 ? 'warten' : 'wartet'} auf dich.`
           : 'An diesem Tisch ist noch Platz.'}
       </p>
-      <p className={styles.note}>{rulesSummary(invitation.options)}</p>
+      <StatusLine className={styles.note} isStruggling={isBusy}>
+        <p>{rulesSummary(invitation.options)}</p>
+      </StatusLine>
       <form
         className={styles.form}
         onSubmit={(event) => {
