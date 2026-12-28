@@ -335,7 +335,7 @@ export class Room {
 
   /** The table moves on its own only while somebody watches, so an abandoned one costs nothing. */
   #schedule(): void {
-    const step = this.isWatched ? this.#guarded(() => this.#nextStep()) : null;
+    const step = this.isWatched ? this.#nextStep() : null;
     const move = this.#state.game?.round.move ?? 0;
     if (step && this.#next?.step === step && this.#next.move === move) return;
     this.#stopNext();
@@ -349,12 +349,11 @@ export class Room {
   }
 
   /** A mistake at one table must not take the others down with it. */
-  #guarded<T>(work: () => T): T | null {
+  #guarded(work: () => void): void {
     try {
-      return work();
+      work();
     } catch (error) {
       console.error(`Table ${this.#state.code} failed:`, error);
-      return null;
     }
   }
 

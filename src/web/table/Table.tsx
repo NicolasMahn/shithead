@@ -210,6 +210,7 @@ export function Table({ room, game, refusal, wish, isConnected, send }: Props) {
       {sheet === 'menu' && (
         <Sheet label="Menü" onClose={() => setSheet(null)}>
           <div className={styles.sheet}>
+            {isStruggling && <BadConnection />}
             <Tally view={game} seats={room.seats} />
             {room.seats.some((other) => other?.kind === 'bot') && (
               <BotLevelPicker
