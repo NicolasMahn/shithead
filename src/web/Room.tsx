@@ -16,7 +16,8 @@ export function Room({ code, token, onLeave, onUnknown }: Props) {
   const [connection] = useState(() => new RoomConnection(code, token, animateCards));
   const state = useSyncExternalStore(connection.subscribe, connection.current);
   const { room, status, wish } = state;
-  const isConnected = status === 'open';
+  /** Nothing to worry about, unless it lasts. */
+  const isStruggling = status !== 'open' || wish !== null;
 
   useEffect(() => {
     if (status !== 'unknown') return;
@@ -26,7 +27,7 @@ export function Room({ code, token, onLeave, onUnknown }: Props) {
 
   return (
     <>
-      {(!isConnected || wish) && !room?.game && <BadConnection />}
+      {!room && <BadConnection />}
       {room?.game ? (
         <Table
           // Card ids repeat in every round, so nothing chosen may survive into the next one.
@@ -36,10 +37,17 @@ export function Room({ code, token, onLeave, onUnknown }: Props) {
           refusal={state.refusal}
           wish={wish}
           send={connection.send}
-          isConnected={isConnected}
+          isStruggling={isStruggling}
         />
       ) : (
-        room && <Lobby room={room} isWaiting={wish !== null} send={connection.send} />
+        room && (
+          <Lobby
+            room={room}
+            isWaiting={wish !== null}
+            isStruggling={isStruggling}
+            send={connection.send}
+          />
+        )
       )}
     </>
   );

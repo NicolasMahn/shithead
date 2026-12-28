@@ -228,16 +228,32 @@ test('joining over a bad connection takes one seat, also after a reload', async 
   await friend.goto(page.url());
   await expect(friend.getByText('Schlechte Verbindung')).toBeVisible();
 
+  /** What gets lost: at first the request, then only the answer to it. */
+  let isHeard = false;
+  let late: string | null = null;
   let joined = 0;
-  // The server hears it, but its answer gets lost.
   await friend.route(/players$/, async (route) => {
-    await route.fetch();
+    if (isHeard) await route.fetch();
+    else late ??= route.request().postData();
     joined++;
     await route.abort();
   });
-  await friend.getByLabel('Dein Name').fill('Mara');
-  await friend.getByRole('button', { name: 'Mitspielen' }).click();
-  await expect.poll(() => joined).toBe(2);
+  const join = async () => {
+    joined = 0;
+    await friend.getByLabel('Dein Name').fill('Mara');
+    await friend.getByRole('button', { name: 'Mitspielen' }).click();
+    await expect.poll(() => joined).toBeGreaterThan(0);
+    await friend.reload();
+  };
+  await join();
+  isHeard = true;
+  await join();
+  await expect(friend.getByText('Mara (du)')).toBeVisible();
+
+  // The very first request arrives after all.
+  const path = `/api/rooms${new URL(page.url()).pathname}/players`;
+  const answer = await friend.request.post(path, { data: JSON.parse(late ?? '') });
+  expect(answer.status()).toBe(204);
   await friend.reload();
   await expect(friend.getByText('Mara (du)')).toBeVisible();
   await expect(friend.getByRole('button', { name: 'Hier sitzen' })).toHaveCount(4);

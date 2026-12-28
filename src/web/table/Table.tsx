@@ -4,7 +4,7 @@ import type { Card } from '../../game/cards';
 import { choicesOf, faultOf, isBomb, openCardsOf, playableCards, sourceOf } from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
 import type { RoomView, ServerMessage, Wish } from '../../shared/protocol';
-import { BadConnection } from '../ui/BadConnection';
+import { BadConnection, StatusLine } from '../ui/BadConnection';
 import { BotLevelPicker } from '../ui/BotLevelPicker';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
@@ -27,7 +27,7 @@ interface Props {
   /** What the player asked for and the table does not show yet. */
   wish: Wish | null;
   send: (wish: Wish) => void;
-  isConnected: boolean;
+  isStruggling: boolean;
 }
 
 const NOTHING: ReadonlySet<number> = new Set();
@@ -38,15 +38,13 @@ function cardsIn(action: Action): ReadonlySet<number> {
   return action.type === 'swap' ? new Set([action.hand, action.open]) : NOTHING;
 }
 
-export function Table({ room, game, refusal, wish, isConnected, send }: Props) {
+export function Table({ room, game, refusal, wish, isStruggling, send }: Props) {
   const [chosen, setChosen] = useState(NOTHING);
   const [sheet, setSheet] = useState<'menu' | 'rules' | 'leave' | null>(null);
   /** The move in which the player asked to take the pile although they could play. */
   const [askedAt, setAskedAt] = useState<number | null>(null);
 
   const isWaiting = wish !== null;
-  /** Nothing to worry about, unless it lasts. */
-  const isStruggling = isWaiting || !isConnected;
   /** Cards stay raised until they are where the player wants them. */
   const raised = wish?.type === 'play' ? cardsIn(wish.action) : chosen;
 
@@ -68,7 +66,7 @@ export function Table({ room, game, refusal, wish, isConnected, send }: Props) {
   }, [isDue]);
 
   const act = (action: Action) => {
-    send({ type: 'play', move, action });
+    send({ type: 'play', round: game.round, move, action });
     setChosen(NOTHING);
     setAskedAt(null);
   };
@@ -161,7 +159,11 @@ export function Table({ room, game, refusal, wish, isConnected, send }: Props) {
             </button>
           </div>
         )}
-        <div className={styles.hint}>
+        <StatusLine
+          className={styles.hint}
+          isStruggling={isStruggling}
+          isMoveKept={wish?.type === 'play'}
+        >
           <p role="status">
             {refusal
               ? FAULT_TEXTS[refusal]
@@ -169,8 +171,7 @@ export function Table({ room, game, refusal, wish, isConnected, send }: Props) {
                 ? 'Du könntest noch etwas legen. Wirklich nehmen?'
                 : hintFor(game, room.seats, fault)}
           </p>
-          {isStruggling && <BadConnection isMoveKept={wish?.type === 'play'} isInstead />}
-        </div>
+        </StatusLine>
         {hand.length > 0 && (
           <div className={styles.hand}>
             <Hand

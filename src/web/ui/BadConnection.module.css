@@ -1,4 +1,4 @@
-.note {
+.floating {
   position: fixed;
   inset: calc(12px + env(safe-area-inset-top)) 0 auto;
   z-index: 10;
@@ -15,19 +15,33 @@
   pointer-events: none;
 }
 
-.instead {
-  z-index: 1;
-  background: var(--felt-deep);
-  color: var(--warning);
+.line {
+  display: grid;
+  background: inherit;
 }
 
-.note,
-.instead {
+.line > * {
+  grid-area: 1 / 1;
+}
+
+.cover {
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  background: inherit;
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.floating,
+.cover {
   animation: appear 0.2s 1.2s backwards;
 }
 
 @keyframes appear {
   from {
+    /* Takes no room yet, or everything would move for a moment with every tap. */
+    height: 0;
     visibility: hidden;
     opacity: 0;
   }

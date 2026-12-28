@@ -6,6 +6,7 @@
   width: min(400px, 100%);
   min-height: 100dvh;
   margin: 0 auto;
+  background: var(--felt);
   padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
 }
 

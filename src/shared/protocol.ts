@@ -9,10 +9,10 @@ export const ROOM_CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/;
 export type Wish =
   | { type: 'sit'; seat: Seat }
   | { type: 'start' }
-  /** `move` is the one the player was looking at. Whoever is too late does not play on a new pile. */
-  | { type: 'play'; move: number; action: Action }
-  /** Go on after a round. */
-  | { type: 'nextRound' }
+  /** The round and move the player was looking at. Whoever is too late does not play on a new pile. */
+  | { type: 'play'; round: number; move: number; action: Action }
+  /** Go on after this round. */
+  | { type: 'nextRound'; round: number }
   | { type: 'botLevel'; level: BotLevel }
   | { type: 'standIn'; seat: Seat }
   /** The player is unknown afterwards, so this ends the connection. */
@@ -22,8 +22,8 @@ export type Wish =
 export type ClientMessage =
   | { type: 'hello'; token: string }
   /**
-   * Every player counts their wishes. A bad connection may deliver one twice, or only after the
-   * next one, so the server deals with each number once and in order.
+   * Later wishes of a player have higher numbers. A bad connection may deliver one twice, or only
+   * after the next one, so the server deals with each number once and in order.
    */
   | { type: 'wish'; number: number; wish: Wish }
   /** Asks for a `pong`. Pages cannot see the pings that browsers answer on their own. */

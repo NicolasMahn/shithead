@@ -47,16 +47,11 @@
 }
 
 .hint {
-  display: grid;
   min-height: 22px;
   font-size: 15px;
   font-weight: 600;
   text-align: center;
   text-wrap: balance;
-}
-
-.hint > * {
-  grid-area: 1 / 1;
 }
 
 .absent {
@@ -123,6 +118,8 @@
 
   .hint {
     grid-column: 3;
+    /* Many texts need two lines here, and the table must not move for them. */
+    min-height: 2lh;
     font-size: 13px;
   }
 

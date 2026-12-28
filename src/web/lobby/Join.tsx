@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoomInvitation } from '../../shared/protocol';
 import { invitationTo, joinTable } from '../api';
-import { forgetSeat, rememberedName, rememberSeat } from '../memory';
-import { BadConnection } from '../ui/BadConnection';
+import { forgetSeat, rememberedName, rememberedToken, rememberSeat } from '../memory';
+import { BadConnection, StatusLine } from '../ui/BadConnection';
 import { Button } from '../ui/Button';
 import { CardFan } from './CardFan';
 import styles from './lobby.module.css';
@@ -24,7 +24,9 @@ export function Join({ code, onSeated, onHome }: Props) {
   useEffect(() => {
     const { signal } = (visit.current = new AbortController());
     void invitationTo(code, signal).then((found) => {
-      if (!signal.aborted) setInvitation(found ?? 'missing');
+      if (signal.aborted) return;
+      if (!found) forgetSeat(code);
+      setInvitation(found ?? 'missing');
     });
     return () => visit.current?.abort();
   }, [code]);
@@ -35,13 +37,13 @@ export function Join({ code, onSeated, onHome }: Props) {
     const signal = visit.current?.signal;
     if (!signal) return;
     setBusy(true);
-    const token = crypto.randomUUID();
-    // Before asking, so that a reload in between comes back to the same seat.
+    // One token per table, kept before asking. However often somebody asks, also after loading the
+    // page again, they get the same seat.
+    const token = rememberedToken(code) ?? crypto.randomUUID();
     rememberSeat(code, token, name.trim());
     const isSeated = await joinTable(code, name.trim(), token, signal);
-    if (isSeated) return onSeated(token);
     if (signal.aborted) return;
-    forgetSeat(code);
+    if (isSeated) return onSeated(token);
     const found = await invitationTo(code, signal);
     if (signal.aborted) return;
     setInvitation(found ?? 'missing');
@@ -64,14 +66,15 @@ export function Join({ code, onSeated, onHome }: Props) {
 
   return (
     <main className={styles.page}>
-      {isBusy && <BadConnection />}
       <CardFan />
       <p className={styles.lead}>
         {invitation.names.length > 0
           ? `${new Intl.ListFormat('de').format(invitation.names)} ${invitation.names.length > 1 ? 'warten' : 'wartet'} auf dich.`
           : 'An diesem Tisch ist noch Platz.'}
       </p>
-      <p className={styles.note}>{rulesSummary(invitation.options)}</p>
+      <StatusLine className={styles.note} isStruggling={isBusy}>
+        <p>{rulesSummary(invitation.options)}</p>
+      </StatusLine>
       <form
         className={styles.form}
         onSubmit={(event) => {

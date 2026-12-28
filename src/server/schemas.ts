@@ -42,8 +42,13 @@ const actionSchema = z.discriminatedUnion('type', [
 const wishSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sit'), seat }),
   z.object({ type: z.literal('start') }),
-  z.object({ type: z.literal('play'), move: z.number().int(), action: actionSchema }),
-  z.object({ type: z.literal('nextRound') }),
+  z.object({
+    type: z.literal('play'),
+    round: z.number().int(),
+    move: z.number().int(),
+    action: actionSchema,
+  }),
+  z.object({ type: z.literal('nextRound'), round: z.number().int() }),
   z.object({ type: z.literal('botLevel'), level: z.enum(BOT_LEVELS) }),
   z.object({ type: z.literal('standIn'), seat }),
   z.object({ type: z.literal('leave') }),
