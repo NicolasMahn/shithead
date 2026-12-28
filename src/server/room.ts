@@ -142,6 +142,7 @@ export class Room {
 
     human.standIn = false;
     clearTimeout(this.#absences.get(token));
+    this.#absences.delete(token);
     this.#connections.set(token, (this.#connections.get(token) ?? new Set()).add(send));
     this.#changed();
     return () => {
@@ -154,6 +155,7 @@ export class Room {
   #awaitConnection(token: string): void {
     this.#connections.set(token, new Set());
     const giveUp = () => {
+      this.#absences.delete(token);
       this.#connections.delete(token);
       this.#continueIfReady();
       this.#changed();
@@ -168,8 +170,9 @@ export class Room {
     const human = this.#humanAt(seat);
     if (seat === null || !human) return;
     // It came twice, or was overtaken by the next one. The table as it is answers that.
-    if (number <= (human.heard ?? 0)) return this.#broadcast();
+    if (number <= (human.heard ?? 0)) return this.#showTo(token);
     human.heard = number;
+    const round = this.#state.game?.round;
     switch (wish.type) {
       case 'sit':
         this.#sit(seat, wish.seat);
@@ -178,15 +181,18 @@ export class Room {
         this.#start();
         break;
       case 'play':
-        if (wish.move !== this.#state.game?.round.move) throw new RuleError('tooLate');
+        if (wish.round !== round?.number || wish.move !== round.move) {
+          throw new RuleError('tooLate');
+        }
         this.#play(seat, wish.action);
         break;
       case 'botLevel':
         this.#state.botLevel = wish.level;
         break;
       case 'nextRound':
-        // A second tap may arrive after the next round has started. It must not count for that one.
-        if (!this.#awaitsNextRound() || this.#state.ready.includes(seat)) break;
+        // It may arrive when others have gone on. Then it must not count for a later round.
+        if (wish.round !== round?.number || !this.#awaitsNextRound()) break;
+        if (this.#state.ready.includes(seat)) break;
         this.#state.ready.push(seat);
         this.#continueIfReady();
         break;
@@ -303,12 +309,14 @@ export class Room {
   }
 
   #broadcast(): void {
-    for (const [token, sends] of this.#connections) {
-      const seat = this.#seatOf(token);
-      if (seat === null) continue;
-      const room = this.#viewFor(seat);
-      for (const send of sends) send({ type: 'room', room });
-    }
+    for (const token of this.#connections.keys()) this.#showTo(token);
+  }
+
+  #showTo(token: string): void {
+    const seat = this.#seatOf(token);
+    if (seat === null) return;
+    const room = this.#viewFor(seat);
+    for (const send of this.#connections.get(token) ?? []) send({ type: 'room', room });
   }
 
   #viewFor(seat: Seat): RoomView {

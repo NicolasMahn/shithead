@@ -40,6 +40,8 @@
 
 @keyframes appear {
   from {
+    /* Takes no room yet, or everything would move for a moment with every tap. */
+    height: 0;
     visibility: hidden;
     opacity: 0;
   }

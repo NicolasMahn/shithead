@@ -36,10 +36,7 @@ function Table({ code }: { code: string }) {
     forgetSeat(code);
     goTo('/');
   }, [code]);
-  const loseSeat = useCallback(() => {
-    forgetSeat(code);
-    setToken(null);
-  }, [code]);
+  const loseSeat = useCallback(() => setToken(null), []);
 
   if (token) return <Room code={code} token={token} onLeave={leave} onUnknown={loseSeat} />;
   return <Join code={code} onSeated={setToken} onHome={() => goTo('/')} />;

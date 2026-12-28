@@ -66,7 +66,8 @@ export class RoomConnection {
   /** One wish at a time. Without a connection it waits for the next one. */
   readonly send = (wish: Wish): void => {
     if (this.#state.wish) return;
-    this.#number += 1;
+    // The time, so that a page that was loaded again never repeats a number that is still on its way.
+    this.#number = Math.max(this.#number + 1, Date.now());
     this.#update({ wish, refusal: null });
     if (this.#state.status === 'open') this.#ask(wish);
   };

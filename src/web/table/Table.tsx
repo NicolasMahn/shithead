@@ -65,7 +65,7 @@ export function Table({ room, game, refusal, wish, isStruggling, send }: Props) 
   }, [isDue]);
 
   const act = (action: Action) => {
-    send({ type: 'play', move, action });
+    send({ type: 'play', round: game.round, move, action });
     setChosen(NOTHING);
     setAskedAt(null);
   };

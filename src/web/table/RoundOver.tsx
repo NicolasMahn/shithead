@@ -39,7 +39,7 @@ export function RoundOver({ room, game, shithead, isWaiting, isStruggling, send 
         <Button
           tone="primary"
           disabled={isReady || isWaiting}
-          onClick={() => send({ type: 'nextRound' })}
+          onClick={() => send({ type: 'nextRound', round: game.round })}
         >
           {isReady && missing.length > 0 ? `Warten auf ${listNames(missing)} …` : 'Noch eine Runde'}
         </Button>
