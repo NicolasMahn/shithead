@@ -82,6 +82,7 @@ export class RoomConnection {
     if (this.#state.status === 'unknown') return;
     window.clearTimeout(this.#retryTimer);
     this.#drop();
+    this.#update({ status: 'connecting', isWaiting: false });
     this.#connect();
   };
 

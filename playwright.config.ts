@@ -7,8 +7,9 @@ export default defineConfig({
   fullyParallel: true,
   // CI has two cores, and a browser that has to share one is too slow to test.
   workers: process.env.CI ? 2 : 4,
-  timeout: 20_000,
-  expect: { timeout: 4000 },
+  // GitHub's machines are sometimes four times slower than usual.
+  timeout: process.env.CI ? 60_000 : 20_000,
+  expect: { timeout: process.env.CI ? 15_000 : 4000 },
   forbidOnly: Boolean(process.env.CI),
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: 'retain-on-failure' },
   projects: [

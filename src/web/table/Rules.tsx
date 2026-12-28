@@ -12,8 +12,8 @@ export function Rules({ options }: { options: TableOptions }) {
       <h2>Vor dem Spiel</h2>
       <p>
         Jeder hat drei verdeckte Karten, drei offene darauf und drei auf der Hand. Tausche deine
-        besten Karten nach vorne, die brauchst du am Schluss. Wer die niedrigste normale Karte auf
-        der Hand hat, fängt an.
+        besten Karten nach vorne, die brauchst du am Schluss. Wer die niedrigste Karte auf der Hand
+        hat, fängt an. Karten, die immer passen, zählen dabei nicht.
       </p>
       <h2>Legen</h2>
       <p>

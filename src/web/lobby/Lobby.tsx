@@ -8,11 +8,12 @@ import { rulesSummary } from './optionTexts';
 
 interface Props {
   room: RoomView;
+  isWaiting: boolean;
   send: (message: ClientMessage) => void;
   onLeave: () => void;
 }
 
-export function Lobby({ room, send, onLeave }: Props) {
+export function Lobby({ room, isWaiting, send, onLeave }: Props) {
   const [hasCopied, setCopied] = useState(false);
   const empty = room.seats.filter((seat) => !seat).length;
 
@@ -65,10 +66,10 @@ export function Lobby({ room, send, onLeave }: Props) {
       )}
       <p className={styles.note}>{rulesSummary(room.options)}</p>
 
-      <Button tone="primary" onClick={() => send({ type: 'start' })}>
+      <Button tone="primary" disabled={isWaiting} onClick={() => send({ type: 'start' })}>
         {empty === 0 ? 'Karten geben' : `Mit ${empty} ${empty === 1 ? 'Bot' : 'Bots'} starten`}
       </Button>
-      <button type="button" className={styles.back} onClick={onLeave}>
+      <button type="button" className={styles.back} disabled={isWaiting} onClick={onLeave}>
         Tisch verlassen
       </button>
     </main>

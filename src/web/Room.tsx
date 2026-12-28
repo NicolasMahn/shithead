@@ -16,6 +16,8 @@ export function Room({ code, token, onLeave, onUnknown }: Props) {
   const [connection] = useState(() => new RoomConnection(code, token, animateCards));
   const state = useSyncExternalStore(connection.subscribe, connection.current);
   const { room, status } = state;
+  /** Nothing can be sent now, or the answer to the last move is not here yet. */
+  const isWaiting = state.isWaiting || status !== 'open';
 
   useEffect(() => {
     if (status === 'unknown') onUnknown();
@@ -35,15 +37,17 @@ export function Room({ code, token, onLeave, onUnknown }: Props) {
       )}
       {room?.game ? (
         <Table
+          // Card ids repeat in every round, so nothing chosen may survive into the next one.
+          key={room.game.round}
           room={room}
           game={room.game}
           refusal={state.refusal}
-          isWaiting={state.isWaiting || status !== 'open'}
+          isWaiting={isWaiting}
           send={connection.send}
           onLeave={leave}
         />
       ) : (
-        room && <Lobby room={room} send={connection.send} onLeave={leave} />
+        room && <Lobby room={room} isWaiting={isWaiting} send={connection.send} onLeave={leave} />
       )}
     </>
   );

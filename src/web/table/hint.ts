@@ -60,5 +60,5 @@ function demand({ pile, options }: PlayerView): string {
   const target = cardToBeat(pile, options);
   if (!target || heightOf(target.rank) === 0) return 'Alles passt';
   if (target.rank === '7' && options.lowerSeven) return '7 oder niedriger';
-  return target.rank === 'A' ? 'Nur ein Ass passt' : `${rankName(target.rank)} oder höher`;
+  return target.rank === 'A' ? 'Nur ein Ass ist hoch genug' : `${rankName(target.rank)} oder höher`;
 }

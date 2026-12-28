@@ -124,8 +124,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       try {
         room.handle(player.token, message);
       } catch (error) {
-        if (!(error instanceof RuleError || error instanceof RoomError)) throw error;
-        send({ type: 'refused', reason: error.fault });
+        if (error instanceof RuleError || error instanceof RoomError) {
+          return send({ type: 'refused', reason: error.fault });
+        }
+        // A mistake at one table must not take the others down with it.
+        console.error(`Table ${params.data?.code} failed:`, error);
+        socket.close(1011);
       }
     });
   });

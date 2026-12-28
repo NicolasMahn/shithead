@@ -119,6 +119,33 @@ test('taking the pile although something fits needs a second tap', async ({ page
   await expect(button(page, 'Kreuz 9')).toBeVisible();
 });
 
+test('nothing is lost while a phone that slept connects again', async ({ page }) => {
+  let letThrough = () => {};
+  let isSlow = false;
+  await page.routeWebSocket(/live$/, async (socket) => {
+    if (isSlow) await new Promise<void>((resolve) => (letThrough = resolve));
+    socket.connectToServer();
+  });
+  await sitDown(page, 'reconnect');
+  await tap(page, 'Karo Bube');
+  await expect(button(page, 'Legen')).toBeEnabled();
+
+  isSlow = true;
+  // What the browser says when the phone is unlocked.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(button(page, 'Legen')).toBeDisabled();
+  await page.getByRole('button', { name: 'Menü' }).click();
+  await page.getByRole('button', { name: 'Tisch verlassen' }).click();
+  const leaving = page.getByRole('dialog', { name: 'Tisch verlassen' });
+  await expect(leaving.getByRole('button', { name: 'Tisch verlassen' })).toBeDisabled();
+  await leaving.getByRole('button', { name: 'Schließen' }).click();
+
+  letThrough();
+  await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Legen').click();
+  await expect(button(page, 'Karo Bube')).toBeHidden();
+});
+
 test('when nothing fits, one tap takes the pile', async ({ page }) => {
   await sitDown(page, 'stuck');
   await expect(hint(page)).toHaveText('König oder höher, und du hast nichts davon.');
@@ -182,6 +209,8 @@ test('the last one with cards is the shithead, also in the next round', async ({
   const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
   await expect(result).toContainText('Erna ist der Shithead!');
   await expect(result.getByLabel('1 mal Shithead')).toBeVisible();
+  // Browsers let nobody keep a dialog open against repeated Escape or Back. The game needs an answer.
+  for (let times = 0; times < 4; times++) await page.keyboard.press('Escape');
   await result.getByRole('button', { name: 'Noch eine Runde' }).click();
   await expect(result).toBeHidden();
   await expect(page.getByLabel('Shithead der letzten Runde')).toBeVisible();

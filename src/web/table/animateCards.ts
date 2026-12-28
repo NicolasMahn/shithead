@@ -15,7 +15,9 @@ const MAX_ANIMATED = 14;
  */
 export const animateCards: Present = (before, after, update) => {
   const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!before?.game || !after.game || document.hidden || isStill) {
+  // Another round deals the same cards again. They did not come from where they were in the last one.
+  const isSameRound = before?.game?.round === after.game?.round;
+  if (!before?.game || !after.game || !isSameRound || document.hidden || isStill) {
     update();
     return;
   }
@@ -89,7 +91,7 @@ function copiesOfPile(): Map<string, Copy> {
 /** Shows where the pile went. Cards that are only covered by others stay where they are. */
 function clearPile(copies: Map<string, Copy>, after: PlayerView) {
   if (after.pile.length > 0) return;
-  const took = after.events.findLast(({ type }) => type === 'took' || type === 'burned');
+  const took = after.events.findLast(({ type }) => ['took', 'burned', 'spared'].includes(type));
   const place = took?.type === 'took' ? `seat-${took.seat}` : 'burned';
   for (const [card, copy] of copies) {
     if (!document.querySelector(`[data-card="${card}"]`)) fly(copy, place);

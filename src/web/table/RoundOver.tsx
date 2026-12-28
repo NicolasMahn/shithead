@@ -12,11 +12,12 @@ interface Props {
   room: RoomView;
   game: PlayerView;
   shithead: Seat;
+  isWaiting: boolean;
   send: (message: ClientMessage) => void;
   onLeave: () => void;
 }
 
-export function RoundOver({ room, game, shithead, send, onLeave }: Props) {
+export function RoundOver({ room, game, shithead, isWaiting, send, onLeave }: Props) {
   const isReady = room.ready.includes(room.seat);
   const missing = room.seats.flatMap((seat, index) =>
     seat?.kind === 'human' && seat.connected && !room.ready.includes(index) ? [seat.name] : [],
@@ -33,10 +34,16 @@ export function RoundOver({ room, game, shithead, send, onLeave }: Props) {
             : `${nameOf(room.seats, shithead)} ist der Shithead!`}
         </p>
         <Tally view={game} seats={room.seats} />
-        <Button tone="primary" disabled={isReady} onClick={() => send({ type: 'nextRound' })}>
+        <Button
+          tone="primary"
+          disabled={isReady || isWaiting}
+          onClick={() => send({ type: 'nextRound' })}
+        >
           {isReady && missing.length > 0 ? `Warten auf ${listNames(missing)} …` : 'Noch eine Runde'}
         </Button>
-        <Button onClick={onLeave}>Tisch verlassen</Button>
+        <Button disabled={isWaiting} onClick={onLeave}>
+          Tisch verlassen
+        </Button>
       </div>
     </Sheet>
   );

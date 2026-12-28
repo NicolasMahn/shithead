@@ -12,7 +12,7 @@ The app explains all rules in German (the menu at the table). Every family plays
 - A 3 is invisible, only a 7 or lower goes on a 7, and an 8 makes one player miss their turn. Jacks can turn the direction around, but only if the table wants it. Each table switches these on or off.
 - Four equal cards on top burn the pile. Whoever can complete them may do so when it is not their turn, and plays next.
 - Whoever takes the pile is done, and the next player plays.
-- The lowest card in any hand begins, not counting the special ones.
+- The lowest card in any hand begins, not counting the ones that go on everything (2, 10 and an invisible 3). The table names it, as people do when they find out who has it.
 - Six players use two decks.
 - After 100 moves per player, piles burn instead of being taken. The rules alone allow rounds without an end, where nobody has a choice and the same cards go around forever.
 

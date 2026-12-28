@@ -32,7 +32,7 @@ async function start(botDelayMs = 0) {
 }
 
 beforeEach(async () => {
-  directory = mkdtempSync(join(tmpdir(), 'durak-'));
+  directory = mkdtempSync(join(tmpdir(), 'shithead-'));
   await start();
 });
 afterEach(async () => {

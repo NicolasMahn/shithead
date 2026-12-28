@@ -125,7 +125,10 @@ function copyOf(game: Game): Game {
   };
 }
 
-/** The lowest card in a hand begins. Wild cards do not count, because everybody wants to keep them. */
+/**
+ * The lowest card in a hand begins. Wild cards do not count, because everybody wants to keep them.
+ * The card is named on purpose: at a real table, too, somebody has to show that theirs is the lowest.
+ */
 function begin({ round, options }: Game): void {
   const [lowest] = seatsFrom(options.players, round.number % options.players)
     .flatMap((seat) => holdingOf(round, seat).hand.map((card) => ({ seat, card })))

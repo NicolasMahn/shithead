@@ -17,6 +17,14 @@ export function Sheet({ label, onClose, children }: Props) {
     return () => element?.close();
   }, []);
 
+  /** Browsers close a dialog on repeated Escape or Back, whatever the page says. */
+  const answerClosing = () => {
+    const element = dialog.current;
+    if (!element || element.open) return;
+    if (onClose) onClose();
+    else element.showModal();
+  };
+
   return (
     <dialog
       ref={dialog}
@@ -26,6 +34,7 @@ export function Sheet({ label, onClose, children }: Props) {
         event.preventDefault();
         onClose?.();
       }}
+      onClose={answerClosing}
       onClick={(event) => {
         if (event.target === dialog.current) onClose?.();
       }}

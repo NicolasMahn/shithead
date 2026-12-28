@@ -47,9 +47,13 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
     document.title = isDue ? 'Du bist dran! · Shithead' : 'Shithead';
     // Browsers refuse to vibrate, loudly, before the first tap.
     if (isDue && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(60);
+    return () => {
+      document.title = 'Shithead';
+    };
   }, [isDue]);
 
   const act = (action: Action) => {
+    if (isWaiting) return;
     send({ type: 'play', move, action });
     setChosen(NOTHING);
     setAskedAt(null);
@@ -155,7 +159,11 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
         )}
         <div className={styles.actions}>
           {status.phase === 'swap' ? (
-            <Button tone="primary" disabled={!isSwapping} onClick={() => act({ type: 'ready' })}>
+            <Button
+              tone="primary"
+              disabled={!isSwapping || isWaiting}
+              onClick={() => act({ type: 'ready' })}
+            >
               Fertig getauscht
             </Button>
           ) : (
@@ -205,7 +213,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
         <Sheet label="Tisch verlassen" onClose={() => setSheet(null)}>
           <div className={styles.sheet}>
             <p>Ein Bot spielt für dich weiter.</p>
-            <Button tone="primary" onClick={onLeave}>
+            <Button tone="primary" disabled={isWaiting} onClick={onLeave}>
               Tisch verlassen
             </Button>
           </div>
@@ -217,6 +225,7 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
           game={game}
           shithead={status.shithead}
           send={send}
+          isWaiting={isWaiting}
           onLeave={onLeave}
         />
       )}
