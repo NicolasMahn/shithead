@@ -42,7 +42,7 @@ export function hintFor(
     case 'play':
       if (finished.includes(seat)) return 'Du bist raus und damit kein Shithead!';
       if (status.turn === seat) return fault ? FAULT_TEXTS[fault] : turnHint(view);
-      if (fault === 'fourNeeded' || fault === 'bombNeeded') return FAULT_TEXTS[fault];
+      if (fault && fault !== 'notYourTurn') return FAULT_TEXTS[fault];
       return throwHint(view) ?? `${nameOf(seats, status.turn)} ist dran.`;
   }
 }
@@ -60,9 +60,8 @@ function turnHint(view: PlayerView): string {
   if (playable.length === 0) return `${demand(view)}, und du hast nichts davon.`;
   if (playable.every(({ rank }) => fits(rank, pile, options)))
     return `Du bist dran. ${demand(view)}.`;
-  // "Only an ace is high enough" would no longer be true.
   return cardToBeat(pile, options)?.rank === 'A'
-    ? 'Du bist dran. Nur ein Ass oder deine Bombe.'
+    ? 'Du bist dran. Ein Ass oder deine Bombe.'
     : `Du bist dran. ${demand(view)}, oder deine Bombe.`;
 }
 
