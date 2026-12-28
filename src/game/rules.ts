@@ -17,6 +17,7 @@ export type Fault =
   | 'tooLow'
   | 'tooHigh'
   | 'fourNeeded'
+  | 'bombNeeded'
   | 'nothingToTake'
   | 'tooLate';
 
@@ -91,22 +92,20 @@ function ofRank(cards: readonly Card[], rank: Rank): Card[] {
   return cards.filter((card) => card.rank === rank);
 }
 
-/** The cards that burn the pile although it is somebody else's turn. */
-export function cardsToThrowIn(view: PlayerView): Card[] {
+/** The sets of equal cards that burn the pile although it is somebody else's turn. */
+export function throwInsOf(view: PlayerView): Card[][] {
   const { options, pile, seat, status } = view;
   if (!options.throwingIn || status.phase !== 'play' || status.turn === seat) return [];
   const choices = choicesOf(view);
-  return (
-    choices
-      .map(({ rank }) => ofRank(choices, rank))
-      .find((cards) => isBomb(cards) || completesFour(pile, cards)) ?? []
-  );
+  return [...new Set(choices.map(({ rank }) => rank))]
+    .map((rank) => ofRank(choices, rank))
+    .filter((cards) => isBomb(cards) || completesFour(pile, cards));
 }
 
 /** The cards that can be part of a move now. Some of them only together. */
 export function playableCards(view: PlayerView): Card[] {
   const { options, pile } = view;
-  if (!isOnTurn(view)) return cardsToThrowIn(view);
+  if (!isOnTurn(view)) return throwInsOf(view).flat();
   const choices = choicesOf(view);
   return choices.filter(({ rank }) => fits(rank, pile, options) || isBomb(ofRank(choices, rank)));
 }
@@ -167,11 +166,14 @@ function playFault(view: PlayerView, ids: readonly number[]): Fault | null {
   }
   if (cards.some(({ rank }) => rank !== first.rank)) return 'cardsDiffer';
 
+  const hasBomb = isBomb(ofRank(choices, first.rank));
   if (!isOnTurn(view)) {
     if (!options.throwingIn) return 'notYourTurn';
     if (isBomb(cards) || completesFour(pile, cards)) return null;
-    return pile.at(-1)?.rank === first.rank ? 'fourNeeded' : 'notYourTurn';
+    if (pile.at(-1)?.rank === first.rank) return 'fourNeeded';
+    return hasBomb ? 'bombNeeded' : 'notYourTurn';
   }
   if (isBomb(cards) || fits(first.rank, pile, options)) return null;
+  if (hasBomb) return 'bombNeeded';
   return cardToBeat(pile, options)?.rank === '7' && options.lowerSeven ? 'tooHigh' : 'tooLow';
 }

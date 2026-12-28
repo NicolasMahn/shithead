@@ -180,7 +180,7 @@ test('a bomb goes on everything', async ({ page }) => {
   await sitDown(page, 'bomb');
   await expect(hint(page)).toHaveText('Du bist dran. König oder höher, oder deine Bombe.');
   await tap(page, 'Kreuz 5', 'Karo 5', 'Herz 5');
-  await expect(hint(page)).toHaveText('Das ist zu niedrig.');
+  await expect(hint(page)).toHaveText('Das geht nur als Bombe aus vier gleichen.');
   await tap(page, 'Pik 5');
   await Promise.all([
     glimpse(page, 'Bombe! Der Stapel verbrennt.'),

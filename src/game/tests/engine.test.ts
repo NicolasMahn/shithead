@@ -10,7 +10,7 @@ import {
   startNextRound,
 } from '../engine';
 import { DEFAULT_OPTIONS } from '../options';
-import { cardsToThrowIn, type Fault } from '../rules';
+import { playableCards, type Fault } from '../rules';
 import type { Action, Game, Status } from '../types';
 import { viewFor } from '../view';
 import { codesOf, handOf, id, playing, seeded, table } from './testing';
@@ -131,30 +131,34 @@ test('four of a kind burn the pile, also when several players put them there', (
 test('whoever completes four of a kind may do so out of turn and plays next', () => {
   const setup = { players: ['4c 6c', 'Kh', '9c 9h 5h'], pile: '9d 9s' };
   const game = table(setup);
-  assert.equal(codesOf(cardsToThrowIn(viewFor(game, 2))), '9c 9h');
+  assert.equal(codesOf(playableCards(viewFor(game, 2))), '9c 9h');
   refuses(game, 2, playing('9c'), 'fourNeeded');
   refuses(game, 2, playing('5h'), 'notYourTurn');
   const after = settle(play(game, 2, playing('9c 9h')));
   assert.equal(turnOf(after), 2);
   const without = table({ ...setup, options: { throwingIn: false } });
-  assert.deepEqual(cardsToThrowIn(viewFor(without, 2)), []);
+  assert.deepEqual(playableCards(viewFor(without, 2)), []);
   refuses(without, 2, playing('9c 9h'), 'notYourTurn');
 });
 
 test('a bomb of four from the hand goes on everything, for those who wait only if the table wants it', () => {
   const setup = { players: ['5c 5d 5h 5s 9c', '6c 6d 6h 6s Jc', '4c'], pile: 'Kd' };
   const game = table(setup);
-  refuses(game, 0, playing('5c 5d 5h'), 'tooLow');
+  refuses(game, 0, playing('5c 5d 5h'), 'bombNeeded');
   const own = play(game, 0, playing('5c 5d 5h 5s'));
   assert.ok(isSettling(own));
   assert.equal(turnOf(settle(own)), 0);
 
-  assert.equal(codesOf(cardsToThrowIn(viewFor(game, 1))), '6c 6d 6h 6s');
-  refuses(game, 1, playing('6c 6d 6h'), 'notYourTurn');
+  assert.equal(codesOf(playableCards(viewFor(game, 1))), '6c 6d 6h 6s');
+  refuses(game, 1, playing('6c 6d 6h'), 'bombNeeded');
   assert.equal(turnOf(settle(play(game, 1, playing('6c 6d 6h 6s')))), 1);
   const without = table({ ...setup, options: { throwingIn: false } });
   refuses(without, 1, playing('6c 6d 6h 6s'), 'notYourTurn');
   assert.ok(isSettling(play(without, 0, playing('5c 5d 5h 5s'))));
+
+  // Somebody who can burn the pile in two ways may choose.
+  const twice = table({ players: ['4c', '5c 5d 5h 5s 9c Jc'], pile: '9d 9h 9s' });
+  assert.equal(codesOf(playableCards(viewFor(twice, 1))), '5c 5d 5h 5s 9c');
 });
 
 test('the last cards in hand go together with the same ones that lie open', () => {

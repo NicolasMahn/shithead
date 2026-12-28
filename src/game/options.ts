@@ -16,7 +16,7 @@ export interface TableOptions {
   skippingEight: boolean;
   /** Every jack turns the direction of play around. */
   turningJack: boolean;
-  /** Whoever can complete four of a kind may do so when it is not their turn. */
+  /** Four of a kind may be thrown, or completed on the pile, when it is not one's turn. */
   throwingIn: boolean;
 }
 
