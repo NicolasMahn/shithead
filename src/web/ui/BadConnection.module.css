@@ -12,13 +12,18 @@
   font-size: 15px;
   font-weight: 600;
   text-align: center;
-  animation: appear 0.2s 1.2s backwards;
   pointer-events: none;
 }
 
-.note[data-above='true'] {
-  position: absolute;
-  inset: auto 0 calc(100% + 10px);
+.instead {
+  z-index: 1;
+  background: var(--felt-deep);
+  color: var(--warning);
+}
+
+.note,
+.instead {
+  animation: appear 0.2s 1.2s backwards;
 }
 
 @keyframes appear {

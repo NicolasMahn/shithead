@@ -7,15 +7,11 @@ import { afterEach, beforeEach, mock, test } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import WebSocket from 'ws';
 import { chooseAction } from '../../game/bot';
+import { RuleError } from '../../game/engine';
 import { DEFAULT_OPTIONS, type TableOptions } from '../../game/options';
-import { playing, table } from '../../game/tests/testing';
+import { codesOf, id, playing, table } from '../../game/tests/testing';
 import type { Action } from '../../game/types';
-import {
-  CLOSE_UNKNOWN,
-  type ClientMessage,
-  type RoomView,
-  type ServerMessage,
-} from '../../shared/protocol';
+import { CLOSE_UNKNOWN, type RoomView, type ServerMessage, type Wish } from '../../shared/protocol';
 import { buildApp } from '../app';
 import { newRoomState, Room } from '../room';
 
@@ -59,6 +55,7 @@ async function post<T>(path: string, body: unknown): Promise<{ status: number; b
 /** A player as the browser would be: it only knows what the server sent. */
 class Client {
   readonly socket: WebSocket;
+  number = 0;
   room: RoomView | null = null;
   refusals: string[] = [];
   onRoom: (room: RoomView) => void = () => {};
@@ -66,7 +63,7 @@ class Client {
 
   constructor(code: string, token: string) {
     this.socket = new WebSocket(`${address.replace('http', 'ws')}/api/rooms/${code}/live`);
-    this.socket.on('open', () => this.send({ type: 'hello', token }));
+    this.socket.on('open', () => this.socket.send(JSON.stringify({ type: 'hello', token })));
     this.socket.on('message', (data: Buffer) => {
       const message = JSON.parse(data.toString()) as ServerMessage;
       if (message.type === 'room') this.room = message.room;
@@ -88,8 +85,9 @@ class Client {
     return status.ready.length === (game?.tables.length ?? 0) - 1;
   }
 
-  send(message: ClientMessage) {
-    this.socket.send(JSON.stringify(message));
+  send(wish: Wish) {
+    this.number += 1;
+    this.socket.send(JSON.stringify({ type: 'wish', number: this.number, wish }));
   }
 
   play(action: Action) {
@@ -216,7 +214,45 @@ test('whoever asks for a seat again, because no answer came, still gets only one
   assert.equal(clients[first]?.room?.seats[2], null);
 });
 
-test('nobody counts as gone while they only connect again', () => {
+test('a wish counts once, however often and late a bad connection delivers it', () => {
+  const game = table({
+    players: ['4c 9h|5s', '5c|Kd'],
+    status: { phase: 'swap', ready: [] },
+  });
+  const seats = ['anna', 'ben'].map((token) => {
+    return { kind: 'human' as const, name: token, token, standIn: false };
+  });
+  const room = new Room(
+    { ...newRoomState('BBBBB', game.options), seats, game },
+    { botDelayMs: 0, absentAfterMs: 0, onChange: () => {}, onEmpty: () => {} },
+  );
+  const seen: RoomView[] = [];
+  room.connect('anna', (message) => {
+    if (message.type === 'room') seen.push(message.room);
+  });
+  const swap = (hand: string, open: string): Wish => {
+    return { type: 'play', move: 0, action: { type: 'swap', hand: id(hand), open: id(open) } };
+  };
+  const handNow = () => codesOf(seen.at(-1)?.game?.hand ?? []);
+
+  room.handle('anna', 1, swap('9h', '5s'));
+  assert.equal(handNow(), '4c 5s');
+  room.handle('anna', 1, swap('9h', '5s'));
+  room.handle('anna', 2, swap('5s', '9h'));
+  assert.equal(handNow(), '4c 9h');
+  room.handle('anna', 1, swap('9h', '5s'));
+  assert.equal(handNow(), '4c 9h');
+  assert.equal(seen.at(-1)?.heard, 2);
+
+  // A refusal is an answer, too.
+  assert.throws(() => room.handle('anna', 3, swap('Kd', '5s')), RuleError);
+  room.handle('anna', 3, swap('9h', '5s'));
+  assert.equal(handNow(), '4c 9h');
+  assert.equal(seen.at(-1)?.heard, 3);
+  room.close();
+});
+
+test('nobody counts as gone while they only connect', () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     const game = table({ players: ['', 'Kc'], status: { phase: 'over', shithead: 1 } });
@@ -233,7 +269,7 @@ test('nobody counts as gone while they only connect again', () => {
       if (message.type === 'room') seen = message.room;
     });
     const benDisconnects = room.connect('ben', () => {});
-    room.handle('anna', { type: 'nextRound' });
+    room.handle('anna', 1, { type: 'nextRound' });
 
     benDisconnects?.();
     mock.timers.tick(4000);
@@ -247,6 +283,13 @@ test('nobody counts as gone while they only connect again', () => {
     mock.timers.tick(1000);
     assert.equal(latest()?.seats[second]?.connected, false);
     assert.equal(latest()?.game?.round, 2);
+
+    // Neither does somebody who has just taken a seat.
+    room.handle('ben', 1, { type: 'leave' });
+    room.join('Cleo', 'cleo');
+    assert.equal(latest()?.seats[second]?.connected, true);
+    mock.timers.tick(5000);
+    assert.equal(latest()?.seats[second]?.connected, false);
     room.close();
   } finally {
     mock.timers.reset();
@@ -297,7 +340,7 @@ test('bots leave people the time to complete four of a kind', () => {
     });
     mock.timers.tick(1500);
     assert.equal(latest()?.move, 0);
-    room.handle('anna', { type: 'play', move: 0, action: playing('9c 9h') });
+    room.handle('anna', 1, { type: 'play', move: 0, action: playing('9c 9h') });
     assert.equal(latest()?.status.phase, 'burn');
     mock.timers.tick(1500);
     assert.deepEqual(latest()?.status, { phase: 'play', turn: 0 });
@@ -333,7 +376,11 @@ test('the page answers at the root and at every table, and files stay files', as
 
 test('the table closes when the last person leaves', async () => {
   const { code, clients } = await open({}, 'Anna');
-  clients[first]?.send({ type: 'leave' });
+  const [anna] = clients;
+  assert.ok(anna);
+  const closed = new Promise<number>((resolve) => anna.socket.once('close', resolve));
+  anna.send({ type: 'leave' });
+  assert.equal(await closed, CLOSE_UNKNOWN);
   await waitFor(async () => (await fetch(`${address}/api/rooms/${code}`)).status === 404);
 });
 

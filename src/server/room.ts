@@ -15,8 +15,16 @@ import type {
   Wish,
 } from '../shared/protocol';
 
-type Occupant =
-  { kind: 'human'; name: string; token: string; standIn: boolean } | { kind: 'bot'; name: string };
+interface Human {
+  kind: 'human';
+  name: string;
+  token: string;
+  standIn: boolean;
+  /** The number of their last wish, once they had one. */
+  heard?: number;
+}
+
+type Occupant = Human | { kind: 'bot'; name: string };
 
 /** Everything about a table that must survive a restart. */
 export interface RoomState {
@@ -83,7 +91,7 @@ export function newRoomState(code: string, options: TableOptions): RoomState {
 export class Room {
   readonly #state: RoomState;
   readonly #options: RoomOptions;
-  /** Who is here, by token. Somebody who just lost their connection is still here, without any. */
+  /** Who is here, by token. Somebody who is only just connecting is here without a connection. */
   readonly #connections = new Map<string, Set<Send>>();
   readonly #absences = new Map<string, NodeJS.Timeout>();
   /** What happens on its own next. */
@@ -115,68 +123,75 @@ export class Room {
   /** Seats a new human. The token is the secret that lets them come back. */
   join(name: string, token: string): void {
     // They asked again because the first answer never reached them.
-    if (this.#seatOf(token) !== null) return;
+    if (this.knows(token)) return;
     const seat = this.#freeSeat();
     if (seat === null) throw new RoomError('roomFull');
     this.#state.seats[seat] = { kind: 'human', name, token, standIn: false };
+    this.#awaitConnection(token);
     this.#changed();
+  }
+
+  knows(token: string): boolean {
+    return this.#seatOf(token) !== null;
   }
 
   /** Returns a function that ends the connection, or null for an unknown token. */
   connect(token: string, send: Send): (() => void) | null {
-    const seat = this.#seatOf(token);
-    const occupant = seat === null ? null : this.#state.seats[seat];
-    if (occupant?.kind !== 'human') return null;
+    const human = this.#humanAt(this.#seatOf(token));
+    if (!human) return null;
 
-    occupant.standIn = false;
+    human.standIn = false;
     clearTimeout(this.#absences.get(token));
     this.#connections.set(token, (this.#connections.get(token) ?? new Set()).add(send));
     this.#changed();
     return () => {
       const own = this.#connections.get(token);
-      if (!own?.delete(send) || own.size > 0 || this.#isClosed) return;
-      const { absentAfterMs } = this.#options;
-      this.#absences.set(
-        token,
-        setTimeout(() => this.#guarded(() => this.#missOut(token)), absentAfterMs),
-      );
+      if (own?.delete(send) && own.size === 0 && !this.#isClosed) this.#awaitConnection(token);
     };
   }
 
-  /** Somebody has been without a connection for too long. */
-  #missOut(token: string): void {
-    this.#absences.delete(token);
-    this.#connections.delete(token);
-    this.#continueIfReady();
-    this.#changed();
+  /** Gives somebody without a connection a while before they count as gone. */
+  #awaitConnection(token: string): void {
+    this.#connections.set(token, new Set());
+    const giveUp = () => {
+      this.#connections.delete(token);
+      this.#continueIfReady();
+      this.#changed();
+    };
+    const timer = setTimeout(() => this.#guarded(giveUp), this.#options.absentAfterMs);
+    this.#absences.set(token, timer);
   }
 
-  /** Carries out what a player asked for. Throws a RoomError or RuleError if it is not allowed. */
-  handle(token: string, message: Wish | { type: 'leave' }): void {
+  /** Carries out a wish. Throws a RoomError or RuleError if it is not allowed. */
+  handle(token: string, number: number, wish: Wish): void {
     const seat = this.#seatOf(token);
-    if (seat === null) return;
-    switch (message.type) {
+    const human = this.#humanAt(seat);
+    if (seat === null || !human) return;
+    // It came twice, or was overtaken by the next one. The table as it is answers that.
+    if (number <= (human.heard ?? 0)) return this.#broadcast();
+    human.heard = number;
+    switch (wish.type) {
       case 'sit':
-        this.#sit(seat, message.seat);
+        this.#sit(seat, wish.seat);
         break;
       case 'start':
         this.#start();
         break;
       case 'play':
-        if (message.move !== this.#state.game?.round.move) throw new RuleError('tooLate');
-        this.#play(seat, message.action);
+        if (wish.move !== this.#state.game?.round.move) throw new RuleError('tooLate');
+        this.#play(seat, wish.action);
         break;
       case 'botLevel':
-        this.#state.botLevel = message.level;
+        this.#state.botLevel = wish.level;
         break;
       case 'nextRound':
         // A second tap may arrive after the next round has started. It must not count for that one.
-        if (!this.#awaitsNextRound() || this.#state.ready.includes(seat)) return;
+        if (!this.#awaitsNextRound() || this.#state.ready.includes(seat)) break;
         this.#state.ready.push(seat);
         this.#continueIfReady();
         break;
       case 'standIn':
-        this.#standIn(message.seat);
+        this.#standIn(wish.seat);
         break;
       case 'leave':
         this.#leave(seat, token);
@@ -265,6 +280,11 @@ export class Room {
     return seat < 0 ? null : seat;
   }
 
+  #humanAt(seat: Seat | null): Human | null {
+    const occupant = seat === null ? null : this.#state.seats[seat];
+    return occupant?.kind === 'human' ? occupant : null;
+  }
+
   #isConnected(occupant: Occupant): boolean {
     return occupant.kind === 'bot' || this.#connections.has(occupant.token);
   }
@@ -299,6 +319,7 @@ export class Room {
       seat,
       botLevel,
       ready,
+      heard: this.#humanAt(seat)?.heard ?? 0,
       game: game && viewFor(game, seat),
       seats: seats.map(
         (occupant): SeatView | null =>
@@ -314,7 +335,7 @@ export class Room {
 
   /** The table moves on its own only while somebody watches, so an abandoned one costs nothing. */
   #schedule(): void {
-    const step = this.isWatched ? this.#guarded(() => this.#nextStep()) : null;
+    const step = this.isWatched ? this.#nextStep() : null;
     const move = this.#state.game?.round.move ?? 0;
     if (step && this.#next?.step === step && this.#next.move === move) return;
     this.#stopNext();
@@ -328,12 +349,11 @@ export class Room {
   }
 
   /** A mistake at one table must not take the others down with it. */
-  #guarded<T>(work: () => T): T | null {
+  #guarded(work: () => void): void {
     try {
-      return work();
+      work();
     } catch (error) {
       console.error(`Table ${this.#state.code} failed:`, error);
-      return null;
     }
   }
 

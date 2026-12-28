@@ -10,11 +10,9 @@ interface Props {
   room: RoomView;
   isWaiting: boolean;
   send: (wish: Wish) => void;
-  isConnected: boolean;
-  onLeave: () => void;
 }
 
-export function Lobby({ room, isWaiting, isConnected, send, onLeave }: Props) {
+export function Lobby({ room, isWaiting, send }: Props) {
   const [hasCopied, setCopied] = useState(false);
   const empty = room.seats.filter((seat) => !seat).length;
 
@@ -72,7 +70,12 @@ export function Lobby({ room, isWaiting, isConnected, send, onLeave }: Props) {
       <Button tone="primary" disabled={isWaiting} onClick={() => send({ type: 'start' })}>
         {empty === 0 ? 'Karten geben' : `Mit ${empty} ${empty === 1 ? 'Bot' : 'Bots'} starten`}
       </Button>
-      <button type="button" className={styles.back} disabled={!isConnected} onClick={onLeave}>
+      <button
+        type="button"
+        className={styles.back}
+        disabled={isWaiting}
+        onClick={() => send({ type: 'leave' })}
+      >
         Tisch verlassen
       </button>
     </main>

@@ -5,14 +5,13 @@ import {
   type ServerMessage,
   type Wish,
 } from '../shared/protocol';
-import { isPending } from './wish';
 
 export interface ConnectionState {
   status: 'connecting' | 'open' | 'unknown';
   room: RoomView | null;
   /** The server's answer to the last wish, if it refused it. */
   refusal: Extract<ServerMessage, { type: 'refused' }>['reason'] | null;
-  /** What the player asked for, until the table shows it or the server refuses it. */
+  /** What the player asked for, until the server has dealt with it. */
   wish: Wish | null;
 }
 
@@ -26,12 +25,12 @@ const CONNECT_MS = 10_000;
 const QUIET_MS = 5000;
 const ANSWER_MS = 5000;
 
-/** The server did not understand the last message or failed over it, and would do so again. */
-const CLOSE_FAILED: readonly number[] = [1008, 1011];
+/** The server did not understand the last message, and would not do so later. */
+const CLOSE_NONSENSE = 1008;
 
 /**
  * Keeps one seat connected to the server and reconnects on its own. A wish survives that: it is
- * sent again once the table is back, unless the table shows that it came true.
+ * sent again until the server has heard it.
  */
 export class RoomConnection {
   readonly #url: string;
@@ -39,6 +38,8 @@ export class RoomConnection {
   readonly #present: Present;
   readonly #listeners = new Set<() => void>();
   #state: ConnectionState = { status: 'connecting', room: null, refusal: null, wish: null };
+  /** Of the last wish. */
+  #number = 0;
   #socket: WebSocket | null = null;
   #retries = 0;
   #timer: number | undefined;
@@ -65,12 +66,9 @@ export class RoomConnection {
   /** One wish at a time. Without a connection it waits for the next one. */
   readonly send = (wish: Wish): void => {
     if (this.#state.wish) return;
+    this.#number += 1;
     this.#update({ wish, refusal: null });
-    if (this.#state.status === 'open') this.#transmit(wish);
-  };
-
-  readonly leave = (): void => {
-    if (this.#state.status === 'open') this.#transmit({ type: 'leave' });
+    if (this.#state.status === 'open') this.#ask(wish);
   };
 
   #open(): void {
@@ -117,16 +115,19 @@ export class RoomConnection {
     socket.onclose = ({ code }) => {
       if (this.#socket !== socket) return;
       this.#socket = null;
-      if (CLOSE_FAILED.includes(code)) this.#update({ wish: null });
       if (code === CLOSE_UNKNOWN) {
         window.clearTimeout(this.#timer);
-        this.#update({ status: 'unknown', wish: null });
-        return;
+        return this.#update({ status: 'unknown' });
       }
+      if (code === CLOSE_NONSENSE) this.#update({ wish: null });
       this.#update({ status: 'connecting' });
       const delay = RETRY_MS[Math.min(this.#retries++, RETRY_MS.length - 1)] ?? 0;
       this.#next(delay, () => this.#connect());
     };
+  }
+
+  #ask(wish: Wish): void {
+    this.#transmit({ type: 'wish', number: this.#number, wish });
   }
 
   #transmit(message: ClientMessage): void {
@@ -148,10 +149,10 @@ export class RoomConnection {
   }
 
   #show(room: RoomView): void {
-    const { room: before, status, wish: asked } = this.#state;
-    const wish = asked && isPending(asked, before, room) ? asked : null;
-    // The connection may have been lost before the wish arrived, or before its answer did.
-    if (wish && status !== 'open') this.#transmit(wish);
+    const { room: before, status } = this.#state;
+    const wish = room.heard < this.#number ? this.#state.wish : null;
+    this.#number = Math.max(this.#number, room.heard);
+    if (wish && status !== 'open') this.#ask(wish);
     this.#present(before, room, () => this.#update({ status: 'open', room, refusal: null, wish }));
   }
 

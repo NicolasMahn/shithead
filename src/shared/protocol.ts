@@ -5,7 +5,7 @@ import type { Action, PlayerView } from '../game/types';
 
 export const ROOM_CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/;
 
-/** What a player can ask of the table. The table then shows it, or the server refuses it. */
+/** What a player can ask of the table. */
 export type Wish =
   | { type: 'sit'; seat: Seat }
   | { type: 'start' }
@@ -14,13 +14,18 @@ export type Wish =
   /** Go on after a round. */
   | { type: 'nextRound' }
   | { type: 'botLevel'; level: BotLevel }
-  | { type: 'standIn'; seat: Seat };
+  | { type: 'standIn'; seat: Seat }
+  /** The player is unknown afterwards, so this ends the connection. */
+  | { type: 'leave' };
 
 /** A connection says `hello` first. Everything after that comes from the player it named. */
 export type ClientMessage =
   | { type: 'hello'; token: string }
-  | Wish
-  | { type: 'leave' }
+  /**
+   * Every player counts their wishes. A bad connection may deliver one twice, or only after the
+   * next one, so the server deals with each number once and in order.
+   */
+  | { type: 'wish'; number: number; wish: Wish }
   /** Asks for a `pong`. Pages cannot see the pings that browsers answer on their own. */
   | { type: 'ping' };
 
@@ -50,6 +55,8 @@ export interface RoomView {
   botLevel: BotLevel;
   /** Players who want to go on after a round. */
   ready: Seat[];
+  /** The number of the player's last wish that the server has dealt with. */
+  heard: number;
 }
 
 /** What somebody with the link sees before they join. */

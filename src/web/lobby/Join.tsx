@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoomInvitation } from '../../shared/protocol';
 import { invitationTo, joinTable } from '../api';
-import { rememberedName } from '../memory';
+import { forgetSeat, rememberedName, rememberSeat } from '../memory';
 import { BadConnection } from '../ui/BadConnection';
 import { Button } from '../ui/Button';
 import { CardFan } from './CardFan';
@@ -10,7 +10,7 @@ import { rulesSummary } from './optionTexts';
 
 interface Props {
   code: string;
-  onSeated: (token: string, name: string) => void;
+  onSeated: (token: string) => void;
   onHome: () => void;
 }
 
@@ -36,8 +36,12 @@ export function Join({ code, onSeated, onHome }: Props) {
     if (!signal) return;
     setBusy(true);
     const token = crypto.randomUUID();
+    // Before asking, so that a reload in between comes back to the same seat.
+    rememberSeat(code, token, name.trim());
     const isSeated = await joinTable(code, name.trim(), token, signal);
-    if (isSeated) return onSeated(token, name.trim());
+    if (isSeated) return onSeated(token);
+    if (signal.aborted) return;
+    forgetSeat(code);
     const found = await invitationTo(code, signal);
     if (signal.aborted) return;
     setInvitation(found ?? 'missing');

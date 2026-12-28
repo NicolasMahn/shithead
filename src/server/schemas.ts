@@ -3,7 +3,7 @@ import { BOT_LEVELS } from '../game/levels';
 import { CARDS_EACH, PLAYER_COUNTS, type TableOptions } from '../game/options';
 import { FOUR } from '../game/rules';
 import type { Action } from '../game/types';
-import type { ClientMessage } from '../shared/protocol';
+import type { ClientMessage, Wish } from '../shared/protocol';
 
 export const nameSchema = z.string().trim().min(1).max(16);
 
@@ -39,8 +39,7 @@ const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('take') }),
 ]) satisfies z.ZodType<Action>;
 
-export const clientMessageSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('hello'), token: z.string().max(64) }),
+const wishSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sit'), seat }),
   z.object({ type: z.literal('start') }),
   z.object({ type: z.literal('play'), move: z.number().int(), action: actionSchema }),
@@ -48,5 +47,10 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('botLevel'), level: z.enum(BOT_LEVELS) }),
   z.object({ type: z.literal('standIn'), seat }),
   z.object({ type: z.literal('leave') }),
+]) satisfies z.ZodType<Wish>;
+
+export const clientMessageSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('hello'), token: z.string().max(64) }),
+  z.object({ type: z.literal('wish'), number: z.number().int().positive(), wish: wishSchema }),
   z.object({ type: z.literal('ping') }),
 ]) satisfies z.ZodType<ClientMessage>;

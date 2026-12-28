@@ -126,7 +126,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           return;
         }
         if (!room || !player) return socket.close(CLOSE_UNKNOWN);
-        room.handle(player.token, message);
+        room.handle(player.token, message.number, message.wish);
+        if (!room.knows(player.token)) socket.close(CLOSE_UNKNOWN);
       } catch (error) {
         if (error instanceof RuleError || error instanceof RoomError) {
           return send({ type: 'refused', reason: error.fault });
