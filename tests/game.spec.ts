@@ -238,16 +238,17 @@ test('joining over a bad connection takes one seat, also after a reload', async 
     joined++;
     await route.abort();
   });
-  const join = async () => {
+  const join = async (attempts: number) => {
     joined = 0;
     await friend.getByLabel('Dein Name').fill('Mara');
     await friend.getByRole('button', { name: 'Mitspielen' }).click();
-    await expect.poll(() => joined).toBeGreaterThan(0);
+    await expect.poll(() => joined).toBe(attempts);
     await friend.reload();
   };
-  await join();
+  await join(1);
   isHeard = true;
-  await join();
+  // It tries again on its own.
+  await join(2);
   await expect(friend.getByText('Mara (du)')).toBeVisible();
 
   // The very first request arrives after all.

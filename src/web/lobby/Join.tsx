@@ -44,6 +44,7 @@ export function Join({ code, onSeated, onHome }: Props) {
     const isSeated = await joinTable(code, name.trim(), token, signal);
     if (signal.aborted) return;
     if (isSeated) return onSeated(token);
+    forgetSeat(code);
     const found = await invitationTo(code, signal);
     if (signal.aborted) return;
     setInvitation(found ?? 'missing');
