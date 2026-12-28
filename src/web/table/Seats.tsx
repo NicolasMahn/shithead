@@ -1,0 +1,101 @@
+import { Bot, Check, WifiOff } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import { seatsFrom } from '../../game/options';
+import type { PlayerView } from '../../game/types';
+import type { SeatView } from '../../shared/protocol';
+import { CardBack } from './CardFace';
+import styles from './Seats.module.css';
+import { TableCards } from './TableCards';
+import { Turd } from './Turd';
+
+interface Props {
+  view: PlayerView;
+  seats: readonly (SeatView | null)[];
+}
+
+/** The other players in playing order, starting with whoever comes after you. */
+export function Seats({ view, seats }: Props) {
+  const { options, seat: me, status, tables, finished, results } = view;
+  const [, ...others] = seatsFrom(options.players, me);
+  const lastShithead = results.at(status.phase === 'over' ? -2 : -1);
+  return (
+    <ul className={styles.seats}>
+      {others.map((seat) => {
+        const occupant = seats[seat];
+        const table = tables[seat];
+        if (!occupant || !table) return null;
+        const isActive =
+          (status.phase === 'play' && status.turn === seat) ||
+          (status.phase === 'bust' && status.seat === seat);
+        const isAway = !occupant.connected && !occupant.standIn;
+        const isBot = occupant.kind === 'bot' || occupant.standIn;
+        const isDone =
+          finished.includes(seat) || (status.phase === 'swap' && status.ready.includes(seat));
+        return (
+          <li
+            key={seat}
+            className={styles.seat}
+            aria-label={occupant.name}
+            data-active={isActive}
+            data-away={isAway || finished.includes(seat)}
+          >
+            <HeldCards
+              count={table.hand}
+              widest={others.length > 3 ? NARROW_ANGLE : WIDE_ANGLE}
+              place={`seat-${seat}`}
+            />
+            <TableCards table={table} />
+            <span className={styles.name}>
+              {isAway ? (
+                <WifiOff size={14} aria-label="nicht verbunden" />
+              ) : (
+                isBot && <Bot size={14} className={styles.bot} aria-label="Bot" />
+              )}
+              <span>{occupant.name}</span>
+              {isDone && (
+                <Check
+                  size={14}
+                  strokeWidth={3}
+                  aria-label={finished.includes(seat) ? 'ist raus' : 'ist bereit'}
+                />
+              )}
+              {seat === lastShithead && <Turd size={18} label="Shithead der letzten Runde" />}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const WIDE_ANGLE = 32;
+/** More neighbours have less room each. */
+const NARROW_ANGLE = 20;
+/** Keeps two cards apart enough to be told from one. A full fan moves the cards closer together. */
+const ANGLE_PER_CARD = 8;
+
+/** A hand as the others at the table see it: one back for every card, and how many they are. */
+function HeldCards({ count, widest, place }: { count: number; widest: number; place: string }) {
+  const reach = Math.min(widest, (count - 1) * ANGLE_PER_CARD);
+  return (
+    <span className={styles.held} data-place={place}>
+      {Array.from({ length: count }, (_, index) => {
+        const angle = count > 1 ? reach * ((2 * index) / (count - 1) - 1) : 0;
+        return (
+          <span
+            key={index}
+            className={styles.back}
+            style={{ '--angle': `${angle}deg` } as CSSProperties}
+          >
+            <CardBack />
+          </span>
+        );
+      })}
+      {count > 0 && (
+        <span key={`count-${count}`} className={styles.count} aria-label={`${count} Handkarten`}>
+          {count}
+        </span>
+      )}
+    </span>
+  );
+}

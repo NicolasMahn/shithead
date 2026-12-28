@@ -1,0 +1,75 @@
+.rules {
+  display: grid;
+  gap: 8px;
+  padding-right: 8px;
+}
+
+.rules > p:first-child {
+  padding-right: 32px;
+}
+
+.rules h2 {
+  margin-top: 12px;
+  color: var(--brass);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.result {
+  display: grid;
+  gap: 14px;
+}
+
+.headline {
+  font-size: 28px;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.trophy {
+  display: grid;
+  justify-items: center;
+}
+
+.tally {
+  display: grid;
+  list-style: none;
+}
+
+.tally li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  border-bottom: 1px solid var(--felt-line);
+}
+
+.tally li[data-me='true'] {
+  color: var(--brass);
+  font-weight: 650;
+}
+
+.losses {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+}
+
+.specials {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: 6px 12px;
+}
+
+.specials dt {
+  height: 24px;
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 800;
+  text-align: center;
+}

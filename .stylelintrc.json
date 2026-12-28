@@ -1,0 +1,17 @@
+{
+  "rules": {
+    "color-no-hex": true,
+    "color-named": "never",
+    "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla", "oklch", "oklab", "lab", "lch"],
+    "block-no-empty": true,
+    "property-no-unknown": [true, { "ignoreProperties": ["composes"] }],
+    "declaration-block-no-duplicate-properties": true,
+    "no-duplicate-selectors": true
+  },
+  "overrides": [
+    {
+      "files": ["src/web/theme.css"],
+      "rules": { "color-no-hex": null, "function-disallowed-list": null }
+    }
+  ]
+}

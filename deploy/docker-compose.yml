@@ -1,0 +1,35 @@
+# One more small container on the web server. The server's Caddy (web-server in NicolasMahn/devops)
+# sends shithead.nicolas-mahn.de here over the network they share, so this one opens no port.
+name: shithead
+
+services:
+  shithead:
+    build: .
+    image: shithead
+    container_name: shithead
+    init: true
+    restart: unless-stopped
+    # The other sites on this server must not suffer when something goes wrong here.
+    mem_limit: 256m
+    cpus: 1
+    volumes:
+      # Running games. They survive a deploy.
+      - tables:/data
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8000/api/health']
+      interval: 30s
+      start_period: 10s
+      start_interval: 1s
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    networks: [edge]
+
+volumes:
+  tables:
+
+networks:
+  edge:
+    external: true

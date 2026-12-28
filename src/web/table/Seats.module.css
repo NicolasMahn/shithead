@@ -1,0 +1,155 @@
+.seats {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  list-style: none;
+}
+
+/* A flex item that measures itself, so three cards always fit side by side. */
+.seat {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 124px;
+  container-type: inline-size;
+}
+
+.seat > * {
+  --card: min(32px, calc(100cqw / 3.3));
+  margin-inline: auto;
+}
+
+.seat > :nth-child(2) {
+  position: relative;
+  justify-content: center;
+}
+
+.held {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 47px;
+  transition: transform 0.2s;
+}
+
+.seat > .held {
+  --card: 23px;
+}
+
+.back {
+  position: absolute;
+  top: 3px;
+  left: calc(50% - var(--card) / 2);
+  transform: rotate(var(--angle));
+  transform-origin: 50% 215%;
+}
+
+.count {
+  position: absolute;
+  top: 19px;
+  left: 50%;
+  min-width: 26px;
+  padding: 1px 6px;
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-card);
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+  translate: -50%;
+  animation: pop 0.25s ease-out;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--felt-raised);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.3;
+  transition: background 0.2s;
+}
+
+.name svg {
+  flex: none;
+}
+
+/* With six at the table, a phone has just enough room for the names. */
+@container (max-width: 76px) {
+  .name {
+    padding: 2px 6px;
+    font-size: 12px;
+  }
+
+  .bot {
+    display: none;
+  }
+}
+
+.name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seat[data-active='true'] .name {
+  background: var(--brass);
+  color: var(--brass-ink);
+}
+
+.seat[data-active='true'] .held {
+  transform: translateY(-3px);
+}
+
+.seat[data-away='true'] {
+  opacity: 0.55;
+}
+
+@keyframes pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
+
+@media (min-width: 760px) and (min-height: 481px) {
+  .seats {
+    gap: 18px;
+  }
+
+  .seat {
+    max-width: 160px;
+  }
+
+  .seat > * {
+    --card: min(44px, calc(100cqw / 3.3));
+  }
+
+  .seat > .held {
+    --card: 30px;
+    height: 61px;
+  }
+
+  .count {
+    top: 25px;
+    font-size: 20px;
+  }
+
+  .name {
+    padding: 3px 12px;
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .count {
+    animation: none;
+  }
+}

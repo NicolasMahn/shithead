@@ -1,0 +1,43 @@
+import { X } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import styles from './Sheet.module.css';
+
+interface Props {
+  label: string;
+  /** Without it the sheet stays until the game moves on. */
+  onClose?: () => void;
+  children: ReactNode;
+}
+
+export function Sheet({ label, onClose, children }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className={styles.sheet}
+      aria-label={label}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose?.();
+      }}
+      onClick={(event) => {
+        if (event.target === dialog.current) onClose?.();
+      }}
+    >
+      <div className={styles.content}>
+        {onClose && (
+          <button type="button" className={styles.close} onClick={onClose} aria-label="Schließen">
+            <X size={22} />
+          </button>
+        )}
+        {children}
+      </div>
+    </dialog>
+  );
+}

@@ -1,0 +1,162 @@
+import { existsSync } from 'node:fs';
+import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
+import websocket from '@fastify/websocket';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { RuleError } from '../game/engine';
+import { CLOSE_UNKNOWN, ROOM_CODE, type ServerMessage } from '../shared/protocol';
+import { RoomError } from './room';
+import { Rooms } from './rooms';
+import { clientMessageSchema, nameSchema, optionsSchema } from './schemas';
+import { RoomStore } from './store';
+
+export interface AppOptions {
+  dataDirectory: string;
+  webDirectory: string;
+  /** How long bots think. Cards that are done with stay on the table almost as long. */
+  botDelayMs: number;
+  logger?: boolean;
+}
+
+const HEARTBEAT_MS = 25_000;
+const CLEANUP_MS = 60 * 60 * 1000;
+const MAX_MESSAGE_BYTES = 16 * 1024;
+
+const createBody = z.object({ name: nameSchema, options: optionsSchema });
+const joinBody = z.object({ name: nameSchema });
+const roomParams = z.object({ code: z.string().toUpperCase().regex(ROOM_CODE) });
+
+export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: options.logger ? { level: 'warn' } : false,
+    // Behind Caddy. The rate limit needs the visitor's address, not the proxy's.
+    trustProxy: true,
+    bodyLimit: MAX_MESSAGE_BYTES,
+  });
+  const rooms = new Rooms(new RoomStore(options.dataDirectory), options.botDelayMs);
+  const cleanup = setInterval(() => rooms.removeIdle(), CLEANUP_MS);
+  app.addHook('onClose', () => {
+    clearInterval(cleanup);
+    rooms.close();
+  });
+
+  await app.register(rateLimit, { global: false });
+  await app.register(websocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
+
+  app.addHook('onSend', async (_request, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('X-Robots-Tag', 'noindex');
+    reply.header(
+      'Content-Security-Policy',
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",
+    );
+  });
+
+  // The build fills in the version, so a deploy can tell whether it arrived.
+  app.get('/api/health', () => ({ version: process.env.SHITHEAD_VERSION ?? 'dev' }));
+
+  app.post(
+    '/api/rooms',
+    { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } },
+    async (request, reply) => {
+      const body = createBody.safeParse(request.body);
+      if (!body.success) return reply.code(400).send();
+      const created = rooms.create(body.data.options);
+      if (!created) return reply.code(503).send();
+      return reply.code(201).send({ code: created.code, token: created.room.join(body.data.name) });
+    },
+  );
+
+  // Limited, because guessing codes would let strangers into a table.
+  const guessLimit = { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } };
+
+  app.get('/api/rooms/:code', guessLimit, async (request, reply) => {
+    const params = roomParams.safeParse(request.params);
+    const room = params.success ? rooms.get(params.data.code) : undefined;
+    return room ? room.invitation : reply.code(404).send();
+  });
+
+  app.post('/api/rooms/:code/players', guessLimit, async (request, reply) => {
+    const params = roomParams.safeParse(request.params);
+    const body = joinBody.safeParse(request.body);
+    const room = params.success ? rooms.get(params.data.code) : undefined;
+    if (!room) return reply.code(404).send();
+    if (!body.success) return reply.code(400).send();
+    try {
+      return await reply.code(201).send({ token: room.join(body.data.name) });
+    } catch (error) {
+      if (error instanceof RoomError) return reply.code(409).send();
+      throw error;
+    }
+  });
+
+  app.get('/api/rooms/:code/live', { websocket: true }, (socket, request) => {
+    const params = roomParams.safeParse(request.params);
+    const room = params.success ? rooms.get(params.data.code) : undefined;
+    const send = (message: ServerMessage) => socket.send(JSON.stringify(message));
+    let player: { token: string; disconnect: () => void } | null = null;
+
+    let isAlive = true;
+    socket.on('pong', () => (isAlive = true));
+    const heartbeat = setInterval(() => {
+      if (!isAlive) return socket.terminate();
+      isAlive = false;
+      socket.ping();
+    }, HEARTBEAT_MS);
+
+    socket.on('close', () => {
+      clearInterval(heartbeat);
+      player?.disconnect();
+    });
+
+    socket.on('message', (data: Buffer) => {
+      const message = parseMessage(data);
+      if (!message) return socket.close(1008);
+      if (message.type === 'hello') {
+        const disconnect = player ? null : room?.connect(message.token, send);
+        if (!disconnect) return socket.close(CLOSE_UNKNOWN);
+        player = { token: message.token, disconnect };
+        return;
+      }
+      if (!room || !player) return socket.close(CLOSE_UNKNOWN);
+      try {
+        room.handle(player.token, message);
+      } catch (error) {
+        if (!(error instanceof RuleError || error instanceof RoomError)) throw error;
+        send({ type: 'refused', reason: error.fault });
+      }
+    });
+  });
+
+  if (existsSync(options.webDirectory)) {
+    await app.register(fastifyStatic, {
+      root: options.webDirectory,
+      setHeaders: (reply, path) => {
+        const isHashed = path.includes('/assets/');
+        reply.header(
+          'Cache-Control',
+          isHashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+        );
+      },
+    });
+    // What is not a file may be a table: its address is its code, which the page reads itself.
+    app.setNotFoundHandler((request, reply) => {
+      const path = request.url.split('?', 1)[0] ?? '';
+      if (path.startsWith('/api/')) return reply.code(404).send();
+      const isTable = ROOM_CODE.test(path.slice(1).toUpperCase());
+      return isTable ? reply.sendFile('index.html') : reply.redirect('/');
+    });
+  }
+
+  return app;
+}
+
+function parseMessage(data: Buffer) {
+  try {
+    return clientMessageSchema.parse(JSON.parse(data.toString()));
+  } catch {
+    return null;
+  }
+}

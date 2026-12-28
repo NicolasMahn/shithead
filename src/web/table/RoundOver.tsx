@@ -1,0 +1,43 @@
+import type { Seat } from '../../game/options';
+import type { PlayerView } from '../../game/types';
+import type { ClientMessage, RoomView } from '../../shared/protocol';
+import { Button } from '../ui/Button';
+import { Sheet } from '../ui/Sheet';
+import { listNames, nameOf } from './presentation';
+import styles from './sheets.module.css';
+import { Tally } from './Tally';
+import { Turd } from './Turd';
+
+interface Props {
+  room: RoomView;
+  game: PlayerView;
+  shithead: Seat;
+  send: (message: ClientMessage) => void;
+  onLeave: () => void;
+}
+
+export function RoundOver({ room, game, shithead, send, onLeave }: Props) {
+  const isReady = room.ready.includes(room.seat);
+  const missing = room.seats.flatMap((seat, index) =>
+    seat?.kind === 'human' && seat.connected && !room.ready.includes(index) ? [seat.name] : [],
+  );
+  return (
+    <Sheet label="Ergebnis der Runde">
+      <div className={styles.result}>
+        <span className={styles.trophy}>
+          <Turd size={92} />
+        </span>
+        <p className={styles.headline}>
+          {shithead === game.seat
+            ? 'Du bist der Shithead!'
+            : `${nameOf(room.seats, shithead)} ist der Shithead!`}
+        </p>
+        <Tally view={game} seats={room.seats} />
+        <Button tone="primary" disabled={isReady} onClick={() => send({ type: 'nextRound' })}>
+          {isReady && missing.length > 0 ? `Warten auf ${listNames(missing)} …` : 'Noch eine Runde'}
+        </Button>
+        <Button onClick={onLeave}>Tisch verlassen</Button>
+      </div>
+    </Sheet>
+  );
+}
