@@ -15,11 +15,10 @@ interface Props {
   shithead: Seat;
   isWaiting: boolean;
   send: (wish: Wish) => void;
-  isConnected: boolean;
-  onLeave: () => void;
+  isStruggling: boolean;
 }
 
-export function RoundOver({ room, game, shithead, isWaiting, isConnected, send, onLeave }: Props) {
+export function RoundOver({ room, game, shithead, isWaiting, isStruggling, send }: Props) {
   const isReady = room.ready.includes(room.seat);
   const missing = room.seats.flatMap((seat, index) =>
     seat?.kind === 'human' && seat.connected && !room.ready.includes(index) ? [seat.name] : [],
@@ -27,7 +26,7 @@ export function RoundOver({ room, game, shithead, isWaiting, isConnected, send, 
   return (
     <Sheet label="Ergebnis der Runde">
       <div className={styles.result}>
-        {(!isConnected || isWaiting) && <BadConnection />}
+        {isStruggling && <BadConnection />}
         <span className={styles.trophy}>
           <Turd size={92} />
         </span>
@@ -44,7 +43,7 @@ export function RoundOver({ room, game, shithead, isWaiting, isConnected, send, 
         >
           {isReady && missing.length > 0 ? `Warten auf ${listNames(missing)} …` : 'Noch eine Runde'}
         </Button>
-        <Button disabled={!isConnected} onClick={onLeave}>
+        <Button disabled={isWaiting} onClick={() => send({ type: 'leave' })}>
           Tisch verlassen
         </Button>
       </div>

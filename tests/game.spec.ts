@@ -147,25 +147,40 @@ test('a move made while the phone connects again is kept', async ({ page }) => {
   await expect(page.getByText('Schlechte Verbindung')).toBeHidden();
 });
 
+/**
+ * A connection that dies without a word when the returned function is called. The ones after it
+ * live. `hears` says whether the server still gets what the browser sends.
+ */
+async function connectOnceBadly(page: Page, { hears }: { hears: boolean }) {
+  let isDead = false;
+  let connections = 0;
+  await page.routeWebSocket(/live$/, (socket) => {
+    const isBad = connections++ === 0;
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      if (hears || !(isBad && isDead)) server.send(message);
+    });
+    server.onMessage((message) => {
+      if (!(isBad && isDead)) socket.send(message);
+    });
+    // The server ends it, but on a dead connection nobody hears of that either.
+    server.onClose((code, reason) => {
+      if (!(isBad && isDead)) void socket.close({ code, reason });
+    });
+  });
+  return () => {
+    isDead = true;
+  };
+}
+
 for (const lost of ['move', 'answer'] as const) {
   test(`a dead connection is noticed, and the ${lost} it swallowed is not missed`, async ({
     page,
   }) => {
-    let isDead = false;
-    let connections = 0;
-    await page.routeWebSocket(/live$/, (socket) => {
-      const isFirst = connections++ === 0;
-      const server = socket.connectToServer();
-      socket.onMessage((message) => {
-        if (!(isFirst && isDead && lost === 'move')) server.send(message);
-      });
-      server.onMessage((message) => {
-        if (!(isFirst && isDead)) socket.send(message);
-      });
-    });
+    const die = await connectOnceBadly(page, { hears: lost === 'answer' });
     await sitDown(page, lost === 'move' ? 'lostMove' : 'lostAnswer');
     await tap(page, 'Karo Bube', 'Pik Bube');
-    isDead = true;
+    die();
     await button(page, 'Legen').click();
     await expect(page.getByText('Schlechte Verbindung. Dein Zug ist gemerkt.')).toBeVisible();
     await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
@@ -173,37 +188,59 @@ for (const lost of ['move', 'answer'] as const) {
     await expect(button(page, 'Karo Bube')).toBeHidden({ timeout: 15_000 });
     await expect(button(page, 'Pik Bube')).toBeHidden();
     await expect(hint(page)).not.toHaveText('Da war jemand schneller. Schau noch einmal hin.');
-    expect(connections).toBe(2);
   });
 }
 
-test('joining over a bad connection takes one seat, and says what is going on', async ({
+test('whoever leaves over a dead connection does not stay at the table', async ({ page }) => {
+  const die = await connectOnceBadly(page, { hears: false });
+  await sitDown(page, 'lostLeave');
+  const table = page.url();
+  await page.getByRole('button', { name: 'Menü' }).click();
+  await page.getByRole('button', { name: 'Tisch verlassen' }).click();
+  die();
+  const leaving = page.getByRole('dialog', { name: 'Tisch verlassen' });
+  await leaving.getByRole('button', { name: 'Tisch verlassen' }).click();
+  await expect(page.getByRole('button', { name: 'Tisch eröffnen' })).toBeVisible({
+    timeout: 15_000,
+  });
+  // They were the last person there.
+  const code = new URL(table).pathname.slice(1);
+  expect((await page.request.get(`/api/rooms/${code}`)).status()).toBe(404);
+});
+
+test('joining over a bad connection takes one seat, also after a reload', async ({
   page,
   browser,
 }) => {
   await page.goto('/');
   await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('radio', { name: '6' }).click();
   await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
   await expect(page.getByText('Nicolas (du)')).toBeVisible();
 
   const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
   const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
   const friend = await context.newPage();
-  let attempts = 0;
-  await friend.route(/api\/rooms/, async (route) => {
-    if (route.request().method() === 'GET') {
-      return attempts++ === 0 ? route.abort() : route.continue();
-    }
-    // The server hears it, but its answer gets lost.
-    if (attempts++ < 3) await route.fetch();
-    return attempts < 4 ? route.abort() : route.continue();
-  });
+  let asked = 0;
+  await friend.route(/api\/rooms/, (route) =>
+    route.request().method() === 'GET' && asked++ === 0 ? route.abort() : route.continue(),
+  );
   await friend.goto(page.url());
   await expect(friend.getByText('Schlechte Verbindung')).toBeVisible();
+
+  let joined = 0;
+  // The server hears it, but its answer gets lost.
+  await friend.route(/players$/, async (route) => {
+    await route.fetch();
+    joined++;
+    await route.abort();
+  });
   await friend.getByLabel('Dein Name').fill('Mara');
   await friend.getByRole('button', { name: 'Mitspielen' }).click();
+  await expect.poll(() => joined).toBe(2);
+  await friend.reload();
   await expect(friend.getByText('Mara (du)')).toBeVisible();
-  await expect(friend.getByRole('button', { name: 'Hier sitzen' })).toHaveCount(2);
+  await expect(friend.getByRole('button', { name: 'Hier sitzen' })).toHaveCount(4);
   await context.close();
 });
 

@@ -19,13 +19,10 @@ export function Room({ code, token, onLeave, onUnknown }: Props) {
   const isConnected = status === 'open';
 
   useEffect(() => {
-    if (status === 'unknown') onUnknown();
-  }, [status, onUnknown]);
-
-  const leave = () => {
-    connection.leave();
-    onLeave();
-  };
+    if (status !== 'unknown') return;
+    if (wish?.type === 'leave') onLeave();
+    else onUnknown();
+  }, [status, wish, onLeave, onUnknown]);
 
   return (
     <>
@@ -40,18 +37,9 @@ export function Room({ code, token, onLeave, onUnknown }: Props) {
           wish={wish}
           send={connection.send}
           isConnected={isConnected}
-          onLeave={leave}
         />
       ) : (
-        room && (
-          <Lobby
-            room={room}
-            isWaiting={wish !== null}
-            send={connection.send}
-            isConnected={isConnected}
-            onLeave={leave}
-          />
-        )
+        room && <Lobby room={room} isWaiting={wish !== null} send={connection.send} />
       )}
     </>
   );

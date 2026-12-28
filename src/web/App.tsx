@@ -42,14 +42,5 @@ function Table({ code }: { code: string }) {
   }, [code]);
 
   if (token) return <Room code={code} token={token} onLeave={leave} onUnknown={loseSeat} />;
-  return (
-    <Join
-      code={code}
-      onSeated={(newToken, name) => {
-        rememberSeat(code, newToken, name);
-        setToken(newToken);
-      }}
-      onHome={() => goTo('/')}
-    />
-  );
+  return <Join code={code} onSeated={setToken} onHome={() => goTo('/')} />;
 }
