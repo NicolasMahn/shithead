@@ -10,7 +10,8 @@ The app explains all rules in German (the menu at the table). Every family plays
 
 - A 2 resets the pile and a 10 burns it, at every table. Both go on everything, also on a 7.
 - A 3 is invisible, only a 7 or lower goes on a 7, and an 8 makes one player miss their turn. Jacks can turn the direction around, but only if the table wants it. Each table switches these on or off.
-- Four equal cards on top burn the pile. Whoever can complete them may do so when it is not their turn, and plays next.
+- Four equal cards are a bomb and burn the pile. Four at once go on everything, and equal cards on top of the pile count towards the four. If the table wants it, a bomb goes at any time, and whoever threw it plays next.
+- The last cards in hand may be played together with open cards of the same rank.
 - Whoever takes the pile is done, and the next player plays.
 - The lowest card in any hand begins, not counting the ones that go on everything (2, 10 and an invisible 3). The table names it, as people do when they find out who has it.
 - Six players use two decks.

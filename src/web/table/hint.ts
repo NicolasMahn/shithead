@@ -2,8 +2,11 @@ import { heightOf } from '../../game/cards';
 import {
   cardsToThrowIn,
   cardToBeat,
-  choicesOf,
   fits,
+  FOUR,
+  isBomb,
+  playableCards,
+  runOf,
   sourceOf,
   type Fault,
 } from '../../game/rules';
@@ -31,7 +34,7 @@ export function hintFor(
       return `${listNames(missing)} ${missing.length > 1 ? 'tauschen' : 'tauscht'} noch.`;
     }
     case 'burn':
-      return 'Der Stapel verbrennt!';
+      return runOf(view.pile) >= FOUR ? 'Bombe! Der Stapel verbrennt.' : 'Der Stapel verbrennt!';
     case 'bust':
       return status.seat === seat
         ? 'Passt nicht. Du nimmst den Stapel.'
@@ -40,19 +43,23 @@ export function hintFor(
       if (finished.includes(seat)) return 'Du bist raus und damit kein Shithead!';
       if (status.turn === seat) return fault ? FAULT_TEXTS[fault] : turnHint(view);
       if (fault === 'fourNeeded') return FAULT_TEXTS[fault];
-      return cardsToThrowIn(view).length > 0
-        ? 'Du kannst reinwerfen!'
-        : `${nameOf(seats, status.turn)} ist dran.`;
+      return throwHint(view) ?? `${nameOf(seats, status.turn)} ist dran.`;
   }
+}
+
+function throwHint(view: PlayerView): string | null {
+  const cards = cardsToThrowIn(view);
+  if (cards.length === 0) return null;
+  return isBomb(cards) ? 'Du hast eine Bombe!' : 'Du kannst reinwerfen!';
 }
 
 function turnHint(view: PlayerView): string {
   const { pile, options } = view;
   if (sourceOf(view) === 'blind') return 'Du bist dran. Decke eine Karte auf.';
-  if (!choicesOf(view).some(({ rank }) => fits(rank, pile, options))) {
-    return `${demand(view)}, und du hast nichts davon.`;
-  }
-  return `Du bist dran. ${demand(view)}.`;
+  const playable = playableCards(view);
+  if (playable.length === 0) return `${demand(view)}, und du hast nichts davon.`;
+  const isOnlyBomb = !playable.some(({ rank }) => fits(rank, pile, options));
+  return `Du bist dran. ${demand(view)}${isOnlyBomb ? ', oder deine Bombe' : ''}.`;
 }
 
 /** What the pile asks for. */

@@ -20,7 +20,7 @@ export type Fault =
   | 'nothingToTake'
   | 'tooLate';
 
-/** So many of the same rank on top of the pile burn it. */
+/** So many of the same rank are a bomb: they burn the pile. */
 export const FOUR = 4;
 
 /** Goes on every other card. */
@@ -51,6 +51,11 @@ export function isBurning(pile: readonly Card[]): boolean {
   return pile.at(-1)?.rank === '10' || runOf(pile) >= FOUR;
 }
 
+/** Whether these cards, all of one rank, are a bomb on their own. That goes on everything. */
+export function isBomb(cards: readonly Card[]): boolean {
+  return cards.length >= FOUR;
+}
+
 function completesFour(pile: readonly Card[], cards: readonly Card[]): boolean {
   return pile.at(-1)?.rank === cards[0]?.rank && runOf(pile) + cards.length >= FOUR;
 }
@@ -69,17 +74,41 @@ export function openCardsOf({ tables, seat }: PlayerView): Card[] {
   return tables[seat]?.open.filter((card) => card !== null) ?? [];
 }
 
-/** The cards that a player can choose from now. Those face down cannot be chosen by what they are. */
+/**
+ * The cards that a player can choose from now. Those face down cannot be chosen by what they are.
+ * Open cards may go along with the last ones in hand if they are the same.
+ */
 export function choicesOf(view: PlayerView): Card[] {
-  return sourceOf(view) === 'open' ? openCardsOf(view) : view.hand;
+  const { hand, stock } = view;
+  const open = openCardsOf(view);
+  const [first] = hand;
+  if (!first) return open;
+  const isLast = stock === 0 && hand.every(({ rank }) => rank === first.rank);
+  return isLast ? [...hand, ...ofRank(open, first.rank)] : hand;
 }
 
-/** The cards that complete four of a kind on the pile although it is somebody else's turn. */
+function ofRank(cards: readonly Card[], rank: Rank): Card[] {
+  return cards.filter((card) => card.rank === rank);
+}
+
+/** The cards that burn the pile although it is somebody else's turn. */
 export function cardsToThrowIn(view: PlayerView): Card[] {
   const { options, pile, seat, status } = view;
   if (!options.throwingIn || status.phase !== 'play' || status.turn === seat) return [];
-  const matching = choicesOf(view).filter(({ rank }) => rank === pile.at(-1)?.rank);
-  return matching.length > 0 && completesFour(pile, matching) ? matching : [];
+  const choices = choicesOf(view);
+  return (
+    choices
+      .map(({ rank }) => ofRank(choices, rank))
+      .find((cards) => isBomb(cards) || completesFour(pile, cards)) ?? []
+  );
+}
+
+/** The cards that can be part of a move now. Some of them only together. */
+export function playableCards(view: PlayerView): Card[] {
+  const { options, pile } = view;
+  if (!isOnTurn(view)) return cardsToThrowIn(view);
+  const choices = choicesOf(view);
+  return choices.filter(({ rank }) => fits(rank, pile, options) || isBomb(ofRank(choices, rank)));
 }
 
 export function faultOf(view: PlayerView, action: Action): Fault | null {
@@ -131,13 +160,18 @@ function playFault(view: PlayerView, ids: readonly number[]): Fault | null {
   if (!first) return ids.length > 0 ? 'cardIsGone' : 'nothingChosen';
   if (cards.length !== ids.length) return 'cardIsGone';
   const choices = choicesOf(view);
-  if (!cards.every((card) => choices.includes(card))) return 'handFirst';
+  const isHandLeft = hand.some((card) => !cards.includes(card));
+  const isFromHand = cards.every((card) => hand.includes(card));
+  if (!cards.every((card) => choices.includes(card)) || (isHandLeft && !isFromHand)) {
+    return 'handFirst';
+  }
   if (cards.some(({ rank }) => rank !== first.rank)) return 'cardsDiffer';
 
   if (!isOnTurn(view)) {
-    if (!options.throwingIn || pile.at(-1)?.rank !== first.rank) return 'notYourTurn';
-    return completesFour(pile, cards) ? null : 'fourNeeded';
+    if (!options.throwingIn) return 'notYourTurn';
+    if (isBomb(cards) || completesFour(pile, cards)) return null;
+    return pile.at(-1)?.rank === first.rank ? 'fourNeeded' : 'notYourTurn';
   }
-  if (fits(first.rank, pile, options)) return null;
+  if (isBomb(cards) || fits(first.rank, pile, options)) return null;
   return cardToBeat(pile, options)?.rank === '7' && options.lowerSeven ? 'tooHigh' : 'tooLow';
 }

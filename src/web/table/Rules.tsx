@@ -52,18 +52,19 @@ export function Rules({ options }: { options: TableOptions }) {
           </>
         )}
       </dl>
-      <h2>Vier gleiche</h2>
+      <h2>Bomben</h2>
       <p>
-        Liegen oben vier gleiche Karten, verbrennt der Stapel, und wer die letzte gelegt hat, ist
-        noch mal dran.
-        {throwingIn &&
-          ' Wer die vier vollmachen kann, darf das jederzeit tun, auch wenn er nicht dran ist.'}
+        Vier gleiche Karten sind eine Bombe. Der Stapel verbrennt, und wer die letzte gelegt hat,
+        ist noch mal dran. Vier auf einmal passen auf alles, und liegen schon gleiche oben, reicht
+        der Rest.
+        {throwingIn && ' Eine Bombe darfst du jederzeit werfen, auch wenn du nicht dran bist.'}
       </p>
       <h2>Das Ende</h2>
       <p>
         Sind Hand und Nachziehstapel leer, spielst du deine offenen Karten, danach die verdeckten,
-        eine nach der anderen und ohne sie vorher anzusehen. Dauert eine Runde sehr lange, verbrennt
-        der Stapel, statt dass ihn jemand nehmen muss.
+        eine nach der anderen und ohne sie vorher anzusehen. Hast du offen die gleiche Karte wie
+        zuletzt auf der Hand, darfst du beide zusammen legen. Dauert eine Runde sehr lange,
+        verbrennt der Stapel, statt dass ihn jemand nehmen muss.
       </p>
     </div>
   );

@@ -96,6 +96,18 @@
   fill: var(--brass);
 }
 
+.flame .bomb {
+  color: var(--ink);
+  fill: var(--ink);
+}
+
+/* The burning end of the fuse. */
+.flame .bomb path:last-child {
+  color: var(--flame);
+  stroke: currentcolor;
+  stroke-width: 3;
+}
+
 .events {
   grid-column: 1 / -1;
   min-height: 4.5em;
