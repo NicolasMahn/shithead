@@ -1,7 +1,7 @@
 import { heightOf, RANKS, type Card, type Rank } from './cards';
 import type { BotLevel } from './levels';
 import type { TableOptions } from './options';
-import { cardsToThrowIn, choicesOf, faultOf, isWild, openCardsOf, sourceOf } from './rules';
+import { choicesOf, faultOf, isWild, openCardsOf, sourceOf, throwInsOf } from './rules';
 import type { Action, PlayerView } from './types';
 
 export interface Habits {
@@ -39,7 +39,7 @@ export function decide(view: PlayerView, habits: Habits, random: () => number): 
   }
   if (status.phase !== 'play') return null;
   if (status.turn !== seat) {
-    const cards = habits.throwsIn ? cardsToThrowIn(view) : [];
+    const [cards = []] = habits.throwsIn ? throwInsOf(view) : [];
     return cards.length > 0 ? playing(cards) : null;
   }
 
