@@ -14,6 +14,7 @@ export const optionsSchema = z.object({
   skippingEight: z.boolean(),
   turningJack: z.boolean(),
   throwingIn: z.boolean(),
+  openToWatchers: z.boolean(),
 }) satisfies z.ZodType<TableOptions>;
 
 const seat = z.number().int().min(0).max(5);

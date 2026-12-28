@@ -19,6 +19,7 @@ export const TABLES = {
   open: 'HHHH',
   blind: 'JJJJ',
   lastCard: 'KKKK',
+  watching: 'NNNN',
 } as const;
 
 const turn = () =>
@@ -65,6 +66,12 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
     }),
   blind: () => table({ players: ['||6c', '5c 8h Jh|Kd 2s Ah|7c 7d 7h'], pile: '9c Qc' }),
   lastCard: () => table({ players: ['Kc', '5c 8h Jh'], pile: '9c Qc' }),
+  watching: () =>
+    table({
+      players: ['', '5c 8h Jh|Kd 2s Ah|7c 7d 7h', '|Ks|10h As'],
+      pile: '9c Qc',
+      status: { phase: 'play', turn: 1 },
+    }),
 };
 
 /** Saves a table the way the server does. The person's token is the table's code. */
@@ -84,8 +91,8 @@ export function saveTable(directory: string, code: string, game: Game, absent?: 
 export function prepareTables(directory: string): void {
   for (const prefix of Object.values(BROWSERS)) {
     for (const [name, code] of Object.entries(TABLES)) {
-      // A bot would not wait until the test has thrown its cards in.
-      const absent = name === 'throwIn' ? 1 : undefined;
+      // A bot would not wait until the test is done.
+      const absent = name === 'throwIn' || name === 'watching' ? 1 : undefined;
       saveTable(directory, prefix + code, GAMES[name as keyof typeof TABLES](), absent);
     }
   }

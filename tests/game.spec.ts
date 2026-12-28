@@ -216,3 +216,12 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await expect(page.getByLabel('Shithead der letzten Runde')).toBeVisible();
   await expect(button(page, 'Fertig getauscht')).toBeEnabled();
 });
+
+test('whoever is out sees what the others hold and have face down', async ({ page }) => {
+  await sitDown(page, 'watching');
+  const erna = page.getByRole('listitem', { name: 'Erna' });
+  for (const card of ['Kreuz 5', 'Herz Bube', 'Karo König', 'Verdeckt: Herz 7'])
+    await expect(erna.getByRole('img', { name: card, exact: true })).toBeVisible();
+  const ben = page.getByRole('listitem', { name: 'Ben' });
+  await expect(ben.getByRole('img', { name: 'Verdeckt: Pik Ass' })).toBeVisible();
+});

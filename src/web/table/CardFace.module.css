@@ -48,6 +48,11 @@
   letter-spacing: -0.07em;
 }
 
+.small[data-covered='true'] {
+  place-items: start center;
+  line-height: 1.1;
+}
+
 .back {
   border: calc(var(--card) * 0.055) solid var(--paper);
   background:

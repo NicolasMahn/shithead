@@ -3,11 +3,13 @@ import styles from './sheets.module.css';
 
 /** The rules of this table. What it left out is not mentioned. */
 export function Rules({ options }: { options: TableOptions }) {
-  const { invisibleThree, lowerSeven, skippingEight, turningJack, throwingIn } = options;
+  const { invisibleThree, lowerSeven, skippingEight, turningJack, throwingIn, openToWatchers } =
+    options;
   return (
     <div className={styles.rules}>
       <p>
         Werde alle Karten los. Wer am Ende als Einziger noch welche hat, ist der <b>Shithead</b>.
+        {openToWatchers && ' Wer raus ist, sieht beim Zuschauen alle Karten.'}
       </p>
       <h2>Vor dem Spiel</h2>
       <p>

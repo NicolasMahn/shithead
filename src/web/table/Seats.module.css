@@ -7,7 +7,10 @@
 
 /* A flex item that measures itself, so three cards always fit side by side. */
 .seat {
+  display: flex;
   flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
   min-width: 0;
   max-width: 124px;
   container-type: inline-size;
@@ -41,6 +44,24 @@
   left: calc(50% - var(--card) / 2);
   transform: rotate(var(--angle));
   transform-origin: 50% 215%;
+}
+
+.shown {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 47px;
+  padding-bottom: calc(var(--card) * 0.62 + 6px);
+}
+
+.seat > .shown {
+  --card: min(24px, calc((100cqw - 4px) / 3));
+}
+
+.strip {
+  height: calc(var(--card) * 0.8);
 }
 
 .count {
@@ -135,6 +156,11 @@
   .seat > .held {
     --card: 30px;
     height: 61px;
+  }
+
+  .seat > .shown {
+    --card: 30px;
+    min-height: 61px;
   }
 
   .count {
