@@ -21,15 +21,29 @@ async function tap(page: Page, ...cards: string[]) {
 }
 
 /**
- * Waits for something that is on the screen only for a moment. Start it before the tap that causes
- * it: it looks at every frame, while an expectation could look too late on a busy computer.
+ * Waits for something that is on the page only for a moment. Start it before the tap that causes
+ * it. It watches every change, while an expectation looks now and then and can miss it.
  */
 const glimpse = (page: Page, text: string) =>
-  page.waitForFunction(
+  page.evaluate(
     (wanted) =>
-      [...document.querySelectorAll('main button, main [role="status"]')].some((element) =>
-        (element.getAttribute('aria-label') ?? element.textContent).includes(wanted),
-      ),
+      new Promise<void>((resolve) => {
+        const observer = new MutationObserver(() => {
+          const isThere = [...document.querySelectorAll('main button, main [role="status"]')].some(
+            (element) =>
+              (element.getAttribute('aria-label') ?? element.textContent).includes(wanted),
+          );
+          if (!isThere) return;
+          observer.disconnect();
+          resolve();
+        });
+        observer.observe(document.body, {
+          attributes: true,
+          characterData: true,
+          childList: true,
+          subtree: true,
+        });
+      }),
     text,
   );
 
