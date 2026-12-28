@@ -1,15 +1,7 @@
 import { BookOpen, LogOut, Menu, MoveLeft, MoveRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Card } from '../../game/cards';
-import {
-  choicesOf,
-  faultOf,
-  isBomb,
-  openCardsOf,
-  playableCards,
-  sourceOf,
-  throwInsOf,
-} from '../../game/rules';
+import { choicesOf, faultOf, isBomb, openCardsOf, playableCards, sourceOf } from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
 import type { ClientMessage, RoomView, ServerMessage } from '../../shared/protocol';
 import { BotLevelPicker } from '../ui/BotLevelPicker';
@@ -93,8 +85,8 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
   const fault = selected.length > 0 && !isSwapping ? faultOf(game, play) : null;
   const canPlay = selected.length > 0 && fault === null && !isSwapping && !isWaiting;
 
-  const canThrowIn = throwInsOf(game).length > 0;
   const playable = playableCards(game);
+  const canThrowIn = !isTurn && playable.length > 0;
   const canChooseOpen = isSwapping || choicesOf(game).some((card) => open.includes(card));
   const fitting = isTurn || canThrowIn ? new Set(playable.map(({ id }) => id)) : null;
 
