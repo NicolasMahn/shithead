@@ -28,6 +28,8 @@ The app explains all rules in German (the menu at the table). Every family plays
 
 ESLint enforces these borders. The browser only ever receives what its player may see (`viewFor`), and the bots decide from the same view. Nobody can look at a face-down card, not even its owner.
 
+Phones lose their connection all the time. The browser keeps a move until the table shows it or the server refuses it, and sends it again after every reconnect. It names the pile it was meant for, so it never counts twice or on another pile.
+
 Each table is a small JSON file in `DATA_DIR`, so games survive a restart. Tables nobody used for 14 days are deleted. When the saved shape changes, raise `FORMAT` in `src/server/store.ts`.
 
 ## Working on it

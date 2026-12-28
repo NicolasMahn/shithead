@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { chooseAction } from '../game/bot';
 import { isSettling, play, RuleError, settle, startGame, startNextRound } from '../game/engine';
 import type { BotLevel } from '../game/levels';
@@ -7,12 +7,12 @@ import { runOf } from '../game/rules';
 import type { Action, Game } from '../game/types';
 import { viewFor } from '../game/view';
 import type {
-  ClientMessage,
   RoomFault,
   RoomInvitation,
   RoomView,
   SeatView,
   ServerMessage,
+  Wish,
 } from '../shared/protocol';
 
 type Occupant =
@@ -39,7 +39,10 @@ export class RoomError extends Error {
 export type Send = (message: ServerMessage) => void;
 
 export interface RoomOptions {
+  /** How long bots think. Cards that are done with stay on the table almost as long. */
   botDelayMs: number;
+  /** How long somebody may be without a connection before the table counts them as gone. */
+  absentAfterMs: number;
   onChange: (state: RoomState) => void;
   /** The last human left. */
   onEmpty: (code: string) => void;
@@ -80,7 +83,9 @@ export function newRoomState(code: string, options: TableOptions): RoomState {
 export class Room {
   readonly #state: RoomState;
   readonly #options: RoomOptions;
+  /** Who is here, by token. Somebody who just lost their connection is still here, without any. */
   readonly #connections = new Map<string, Set<Send>>();
+  readonly #absences = new Map<string, NodeJS.Timeout>();
   /** What happens on its own next. */
   #next: { step: Step; move: number; timer: NodeJS.Timeout } | null = null;
   #isClosed = false;
@@ -107,14 +112,14 @@ export class Room {
     };
   }
 
-  /** Seats a new human and returns the secret token that lets them come back. */
-  join(name: string): string {
+  /** Seats a new human. The token is the secret that lets them come back. */
+  join(name: string, token: string): void {
+    // They asked again because the first answer never reached them.
+    if (this.#seatOf(token) !== null) return;
     const seat = this.#freeSeat();
     if (seat === null) throw new RoomError('roomFull');
-    const token = randomUUID();
     this.#state.seats[seat] = { kind: 'human', name, token, standIn: false };
     this.#changed();
-    return token;
   }
 
   /** Returns a function that ends the connection, or null for an unknown token. */
@@ -124,19 +129,30 @@ export class Room {
     if (occupant?.kind !== 'human') return null;
 
     occupant.standIn = false;
+    clearTimeout(this.#absences.get(token));
     this.#connections.set(token, (this.#connections.get(token) ?? new Set()).add(send));
     this.#changed();
     return () => {
       const own = this.#connections.get(token);
-      own?.delete(send);
-      if (own?.size === 0) this.#connections.delete(token);
-      this.#continueIfReady();
-      this.#changed();
+      if (!own?.delete(send) || own.size > 0 || this.#isClosed) return;
+      const { absentAfterMs } = this.#options;
+      this.#absences.set(
+        token,
+        setTimeout(() => this.#guarded(() => this.#missOut(token)), absentAfterMs),
+      );
     };
   }
 
+  /** Somebody has been without a connection for too long. */
+  #missOut(token: string): void {
+    this.#absences.delete(token);
+    this.#connections.delete(token);
+    this.#continueIfReady();
+    this.#changed();
+  }
+
   /** Carries out what a player asked for. Throws a RoomError or RuleError if it is not allowed. */
-  handle(token: string, message: Exclude<ClientMessage, { type: 'hello' }>): void {
+  handle(token: string, message: Wish | { type: 'leave' }): void {
     const seat = this.#seatOf(token);
     if (seat === null) return;
     switch (message.type) {
@@ -173,6 +189,7 @@ export class Room {
   close(): void {
     this.#isClosed = true;
     this.#stopNext();
+    for (const absence of this.#absences.values()) clearTimeout(absence);
   }
 
   #sit(from: Seat, to: Seat): void {
@@ -297,7 +314,7 @@ export class Room {
 
   /** The table moves on its own only while somebody watches, so an abandoned one costs nothing. */
   #schedule(): void {
-    const step = this.isWatched ? this.#nextStep() : null;
+    const step = this.isWatched ? this.#guarded(() => this.#nextStep()) : null;
     const move = this.#state.game?.round.move ?? 0;
     if (step && this.#next?.step === step && this.#next.move === move) return;
     this.#stopNext();
@@ -305,14 +322,19 @@ export class Room {
     const pace = this.#options.botDelayMs * (this.#arePeoplePlaying() ? 1 : HURRY);
     const timer = setTimeout(() => {
       this.#next = null;
-      // A mistake at one table must not take the others down with it.
-      try {
-        if (this.isWatched) this.#moveOn();
-      } catch (error) {
-        console.error(`Table ${this.#state.code} failed:`, error);
-      }
+      if (this.isWatched) this.#guarded(() => this.#moveOn());
     }, pace * STEP_LENGTH[step]);
     this.#next = { step, move, timer };
+  }
+
+  /** A mistake at one table must not take the others down with it. */
+  #guarded<T>(work: () => T): T | null {
+    try {
+      return work();
+    } catch (error) {
+      console.error(`Table ${this.#state.code} failed:`, error);
+      return null;
+    }
   }
 
   #stopNext(): void {

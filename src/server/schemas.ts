@@ -16,6 +16,9 @@ export const optionsSchema = z.object({
   throwingIn: z.boolean(),
 }) satisfies z.ZodType<TableOptions>;
 
+/** Made by the browser, so that asking for a seat again after no answer does not take a second one. */
+export const tokenSchema = z.uuid();
+
 const seat = z.number().int().min(0).max(5);
 const card = z.number().int().nonnegative();
 /** Six players use two decks. */
@@ -45,4 +48,5 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('botLevel'), level: z.enum(BOT_LEVELS) }),
   z.object({ type: z.literal('standIn'), seat }),
   z.object({ type: z.literal('leave') }),
+  z.object({ type: z.literal('ping') }),
 ]) satisfies z.ZodType<ClientMessage>;

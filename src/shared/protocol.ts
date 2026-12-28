@@ -5,9 +5,8 @@ import type { Action, PlayerView } from '../game/types';
 
 export const ROOM_CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/;
 
-/** A connection says `hello` first. Everything after that comes from the player it named. */
-export type ClientMessage =
-  | { type: 'hello'; token: string }
+/** What a player can ask of the table. The table then shows it, or the server refuses it. */
+export type Wish =
   | { type: 'sit'; seat: Seat }
   | { type: 'start' }
   /** `move` is the one the player was looking at. Whoever is too late does not play on a new pile. */
@@ -15,14 +14,23 @@ export type ClientMessage =
   /** Go on after a round. */
   | { type: 'nextRound' }
   | { type: 'botLevel'; level: BotLevel }
-  | { type: 'standIn'; seat: Seat }
-  | { type: 'leave' };
+  | { type: 'standIn'; seat: Seat };
+
+/** A connection says `hello` first. Everything after that comes from the player it named. */
+export type ClientMessage =
+  | { type: 'hello'; token: string }
+  | Wish
+  | { type: 'leave' }
+  /** Asks for a `pong`. Pages cannot see the pings that browsers answer on their own. */
+  | { type: 'ping' };
 
 export type RoomFault =
   'roomFull' | 'seatTaken' | 'gameRunning' | 'gameNotRunning' | 'playerIsHere';
 
 export type ServerMessage =
-  { type: 'room'; room: RoomView } | { type: 'refused'; reason: Fault | RoomFault };
+  | { type: 'room'; room: RoomView }
+  | { type: 'refused'; reason: Fault | RoomFault }
+  | { type: 'pong' };
 
 export interface SeatView {
   name: string;

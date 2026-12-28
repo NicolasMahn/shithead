@@ -119,7 +119,7 @@ test('taking the pile although something fits needs a second tap', async ({ page
   await expect(button(page, 'Kreuz 9')).toBeVisible();
 });
 
-test('nothing is lost while a phone that slept connects again', async ({ page }) => {
+test('a move made while the phone connects again is kept', async ({ page }) => {
   let letThrough = () => {};
   let isSlow = false;
   await page.routeWebSocket(/live$/, async (socket) => {
@@ -128,11 +128,13 @@ test('nothing is lost while a phone that slept connects again', async ({ page })
   });
   await sitDown(page, 'reconnect');
   await tap(page, 'Karo Bube');
-  await expect(button(page, 'Legen')).toBeEnabled();
 
   isSlow = true;
   // What the browser says when the phone is unlocked.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await button(page, 'Legen').click();
+  await expect(page.getByText('Schlechte Verbindung. Dein Zug ist gemerkt.')).toBeVisible();
+  await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, 'Legen')).toBeDisabled();
   await page.getByRole('button', { name: 'Menü' }).click();
   await page.getByRole('button', { name: 'Tisch verlassen' }).click();
@@ -141,9 +143,68 @@ test('nothing is lost while a phone that slept connects again', async ({ page })
   await leaving.getByRole('button', { name: 'Schließen' }).click();
 
   letThrough();
-  await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
-  await button(page, 'Legen').click();
   await expect(button(page, 'Karo Bube')).toBeHidden();
+  await expect(page.getByText('Schlechte Verbindung')).toBeHidden();
+});
+
+for (const lost of ['move', 'answer'] as const) {
+  test(`a dead connection is noticed, and the ${lost} it swallowed is not missed`, async ({
+    page,
+  }) => {
+    let isDead = false;
+    let connections = 0;
+    await page.routeWebSocket(/live$/, (socket) => {
+      const isFirst = connections++ === 0;
+      const server = socket.connectToServer();
+      socket.onMessage((message) => {
+        if (!(isFirst && isDead && lost === 'move')) server.send(message);
+      });
+      server.onMessage((message) => {
+        if (!(isFirst && isDead)) socket.send(message);
+      });
+    });
+    await sitDown(page, lost === 'move' ? 'lostMove' : 'lostAnswer');
+    await tap(page, 'Karo Bube', 'Pik Bube');
+    isDead = true;
+    await button(page, 'Legen').click();
+    await expect(page.getByText('Schlechte Verbindung. Dein Zug ist gemerkt.')).toBeVisible();
+    await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
+
+    await expect(button(page, 'Karo Bube')).toBeHidden({ timeout: 15_000 });
+    await expect(button(page, 'Pik Bube')).toBeHidden();
+    await expect(hint(page)).not.toHaveText('Da war jemand schneller. Schau noch einmal hin.');
+    expect(connections).toBe(2);
+  });
+}
+
+test('joining over a bad connection takes one seat, and says what is going on', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await expect(page.getByText('Nicolas (du)')).toBeVisible();
+
+  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
+  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
+  const friend = await context.newPage();
+  let attempts = 0;
+  await friend.route(/api\/rooms/, async (route) => {
+    if (route.request().method() === 'GET') {
+      return attempts++ === 0 ? route.abort() : route.continue();
+    }
+    // The server hears it, but its answer gets lost.
+    if (attempts++ < 3) await route.fetch();
+    return attempts < 4 ? route.abort() : route.continue();
+  });
+  await friend.goto(page.url());
+  await expect(friend.getByText('Schlechte Verbindung')).toBeVisible();
+  await friend.getByLabel('Dein Name').fill('Mara');
+  await friend.getByRole('button', { name: 'Mitspielen' }).click();
+  await expect(friend.getByText('Mara (du)')).toBeVisible();
+  await expect(friend.getByRole('button', { name: 'Hier sitzen' })).toHaveCount(2);
+  await context.close();
 });
 
 test('when nothing fits, one tap takes the pile', async ({ page }) => {

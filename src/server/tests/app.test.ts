@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +28,12 @@ async function start(botDelayMs = 0) {
   mkdirSync(webDirectory, { recursive: true });
   writeFileSync(join(webDirectory, 'index.html'), 'the page');
   writeFileSync(join(webDirectory, 'icon.svg'), 'the icon');
-  app = await buildApp({ dataDirectory: join(directory, 'rooms'), webDirectory, botDelayMs });
+  app = await buildApp({
+    dataDirectory: join(directory, 'rooms'),
+    webDirectory,
+    botDelayMs,
+    absentAfterMs: 0,
+  });
   address = await app.listen({ host: '127.0.0.1', port: 0 });
 }
 
@@ -64,7 +70,7 @@ class Client {
     this.socket.on('message', (data: Buffer) => {
       const message = JSON.parse(data.toString()) as ServerMessage;
       if (message.type === 'room') this.room = message.room;
-      else this.refusals.push(message.reason);
+      if (message.type === 'refused') this.refusals.push(message.reason);
       if (this.room && message.type === 'room') this.onRoom(this.room);
       this.#waiting = this.#waiting.filter(({ until, resolve }) => {
         if (!until()) return true;
@@ -120,8 +126,9 @@ async function open(options: Partial<TableOptions>, ...names: string[]) {
   });
   const tokens = [body.token];
   for (const name of guests) {
-    const joined = await post<{ token: string }>(`/api/rooms/${body.code}/players`, { name });
-    tokens.push(joined.body.token);
+    const token = randomUUID();
+    await post(`/api/rooms/${body.code}/players`, { name, token });
+    tokens.push(token);
   }
   const clients = tokens.map((token) => new Client(body.code, token));
   await Promise.all(clients.map((client) => client.when(({ room }) => room !== null)));
@@ -190,12 +197,60 @@ test('whoever leaves a running game is replaced by a bot, and a newcomer can tak
   const { code, clients } = await open({ players: 3 }, 'Anna', 'Ben', 'Cleo');
   const [anna, ben] = clients;
   assert.ok(anna && ben);
-  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Dora' })).status, 409);
+  const dora = { name: 'Dora', token: randomUUID() };
+  assert.equal((await post(`/api/rooms/${code}/players`, dora)).status, 409);
   anna.send({ type: 'start' });
   ben.send({ type: 'leave' });
   await anna.when(({ room }) => room?.seats[second]?.kind === 'bot');
-  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Dora' })).status, 201);
+  assert.equal((await post(`/api/rooms/${code}/players`, dora)).status, 204);
   await anna.when(({ room }) => room?.seats[second]?.name === 'Dora');
+});
+
+test('whoever asks for a seat again, because no answer came, still gets only one', async () => {
+  const { code, clients } = await open({ players: 3 }, 'Anna');
+  const ben = { name: 'Ben', token: randomUUID() };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    assert.equal((await post(`/api/rooms/${code}/players`, ben)).status, 204);
+  }
+  await clients[first]?.when(({ room }) => room?.seats[second]?.name === 'Ben');
+  assert.equal(clients[first]?.room?.seats[2], null);
+});
+
+test('nobody counts as gone while they only connect again', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const game = table({ players: ['', 'Kc'], status: { phase: 'over', shithead: 1 } });
+    const seats = ['anna', 'ben'].map((token) => {
+      return { kind: 'human' as const, name: token, token, standIn: false };
+    });
+    const room = new Room(
+      { ...newRoomState('BBBBB', game.options), seats, game },
+      { botDelayMs: 0, absentAfterMs: 5000, onChange: () => {}, onEmpty: () => {} },
+    );
+    let seen: RoomView | null = null;
+    const latest = () => seen as RoomView | null;
+    room.connect('anna', (message) => {
+      if (message.type === 'room') seen = message.room;
+    });
+    const benDisconnects = room.connect('ben', () => {});
+    room.handle('anna', { type: 'nextRound' });
+
+    benDisconnects?.();
+    mock.timers.tick(4000);
+    const benDisconnectsAgain = room.connect('ben', () => {});
+    mock.timers.tick(4000);
+    benDisconnectsAgain?.();
+    mock.timers.tick(4000);
+    assert.equal(latest()?.seats[second]?.connected, true);
+    assert.equal(latest()?.game?.round, 1);
+
+    mock.timers.tick(1000);
+    assert.equal(latest()?.seats[second]?.connected, false);
+    assert.equal(latest()?.game?.round, 2);
+    room.close();
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('moves against the rules, or on a pile that has changed, are answered with the reason', async () => {
@@ -233,7 +288,7 @@ test('bots leave people the time to complete four of a kind', () => {
     ];
     const room = new Room(
       { ...newRoomState('BBBBB', game.options), seats, game },
-      { botDelayMs: 1000, onChange: () => {}, onEmpty: () => {} },
+      { botDelayMs: 1000, absentAfterMs: 0, onChange: () => {}, onEmpty: () => {} },
     );
     let seen: RoomView | null = null;
     const latest = () => (seen as RoomView | null)?.game;
