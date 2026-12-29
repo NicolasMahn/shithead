@@ -16,6 +16,7 @@ export const FAULT_TEXTS: Record<Fault | RoomFault, string> = {
   tooLow: 'Das ist zu niedrig.',
   tooHigh: 'Auf eine 7 passt nur eine 7 oder niedriger.',
   fourNeeded: 'Reinwerfen geht nur, wenn dann vier gleiche liegen.',
+  bombNeeded: 'Das geht nur als Bombe aus vier gleichen.',
   nothingToTake: 'Da liegt nichts, was du nehmen könntest.',
   tooLate: 'Da war jemand schneller. Schau noch einmal hin.',
   roomFull: 'Der Tisch ist voll.',

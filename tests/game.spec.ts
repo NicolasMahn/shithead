@@ -176,6 +176,30 @@ test('a 10 burns the pile where everybody can see it', async ({ page }) => {
   await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
 });
 
+test('a bomb goes on everything', async ({ page }) => {
+  await sitDown(page, 'bomb');
+  await expect(hint(page)).toHaveText('Du bist dran. König oder höher, oder deine Bombe.');
+  await tap(page, 'Kreuz 5', 'Karo 5', 'Herz 5');
+  await expect(hint(page)).toHaveText('Das geht nur als Bombe aus vier gleichen.');
+  await tap(page, 'Pik 5');
+  await Promise.all([
+    glimpse(page, 'Bombe! Der Stapel verbrennt.'),
+    button(page, 'Bombe werfen').click(),
+  ]);
+  await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+});
+
+test('the last card in hand goes together with the same one on the table', async ({ page }) => {
+  await sitDown(page, 'together');
+  await tap(page, 'Herz 9');
+  await expect(hint(page)).toHaveText('Spiel zuerst deine Handkarten.');
+  await tap(page, 'Kreuz 9');
+  await Promise.all([
+    glimpse(page, 'Stapel mit 3 Karten, oben liegt'),
+    button(page, 'Legen').click(),
+  ]);
+});
+
 test('four of a kind can be completed out of turn', async ({ page }) => {
   await sitDown(page, 'throwIn');
   await expect(hint(page)).toHaveText('Du kannst reinwerfen!');

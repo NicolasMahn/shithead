@@ -1,7 +1,7 @@
 import { heightOf, RANKS, type Card, type Rank } from './cards';
 import type { BotLevel } from './levels';
 import type { TableOptions } from './options';
-import { cardsToThrowIn, choicesOf, fits, isWild, openCardsOf, sourceOf } from './rules';
+import { choicesOf, faultOf, isWild, openCardsOf, sourceOf, throwInsOf } from './rules';
 import type { Action, PlayerView } from './types';
 
 export interface Habits {
@@ -32,14 +32,14 @@ export function chooseAction(
 }
 
 export function decide(view: PlayerView, habits: Habits, random: () => number): Action | null {
-  const { status, seat, pile, options } = view;
+  const { status, seat, options } = view;
   if (status.phase === 'swap') {
     if (status.ready.includes(seat)) return null;
     return (habits.swaps && betterSwap(view)) || { type: 'ready' };
   }
   if (status.phase !== 'play') return null;
   if (status.turn !== seat) {
-    const cards = habits.throwsIn ? cardsToThrowIn(view) : [];
+    const [cards = []] = habits.throwsIn ? throwInsOf(view) : [];
     return cards.length > 0 ? playing(cards) : null;
   }
 
@@ -48,8 +48,8 @@ export function decide(view: PlayerView, habits: Habits, random: () => number): 
     const left = blind.flatMap((isThere, index) => (isThere ? [index] : []));
     return { type: 'reveal', index: left[Math.floor(random() * left.length)] ?? 0 };
   }
-  const fitting = choicesOf(view).filter(({ rank }) => fits(rank, pile, options));
-  const [best] = plays(fitting, options)
+  const [best] = plays(choicesOf(view), options)
+    .filter((cards) => faultOf(view, playing(cards)) === null)
     .map((cards) => ({ cards, rating: rate(cards, options) + random() * habits.whim }))
     .toSorted((a, b) => b.rating - a.rating);
   return best ? playing(best.cards) : { type: 'take' };
