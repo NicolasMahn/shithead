@@ -61,8 +61,9 @@ export function Rules({ options }: { options: TableOptions }) {
       <h2>Bomben</h2>
       <p>
         Vier gleiche Karten sind eine Bombe. Der Stapel verbrennt, und wer die letzte gelegt hat,
-        ist noch mal dran. Vier auf einmal passen auf alles, und liegen schon gleiche oben, reicht
-        der Rest.
+        ist noch mal dran. Vier auf einmal passen auf alles. Gleiche Karten oben auf dem Stapel
+        zählen mit. Für eine Bombe darfst du auch deine offenen Karten nutzen, selbst wenn du noch
+        Karten auf der Hand hast.
         {throwingIn && ' Eine Bombe darfst du jederzeit werfen, auch wenn du nicht dran bist.'}
       </p>
       <h2>Das Ende</h2>

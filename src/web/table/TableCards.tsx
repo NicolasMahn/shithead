@@ -52,12 +52,13 @@ interface OwnProps {
   selected: ReadonlySet<number>;
   /** The cards that can be played now. Null when that does not matter. */
   fitting: ReadonlySet<number> | null;
-  onOpen: ((card: Card) => void) | null;
+  selectable: readonly Card[];
+  onOpen: (card: Card) => void;
   onBlind: ((index: number) => void) | null;
 }
 
 /** The player's own cards on the table, which can be chosen once it is their time. */
-export function OwnTableCards({ table, selected, fitting, onOpen, onBlind }: OwnProps) {
+export function OwnTableCards({ table, selected, fitting, selectable, onOpen, onBlind }: OwnProps) {
   return (
     <div className={styles.row}>
       {table.open.map((card, index) => (
@@ -78,12 +79,12 @@ export function OwnTableCards({ table, selected, fitting, onOpen, onBlind }: Own
               key={card.id}
               type="button"
               className={styles.open}
-              disabled={!onOpen}
+              disabled={!selectable.includes(card) && !selected.has(card.id)}
               aria-label={cardName(card)}
               aria-pressed={selected.has(card.id)}
               data-card={card.id}
               data-fits={fitting === null || fitting.has(card.id)}
-              onClick={() => onOpen?.(card)}
+              onClick={() => onOpen(card)}
             >
               <CardFace card={card} />
             </button>

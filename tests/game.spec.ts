@@ -210,6 +210,36 @@ test('four of a kind can be completed out of turn', async ({ page }) => {
   await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
 });
 
+test('only the open card that completes the bomb can be thrown in with a full hand', async ({
+  page,
+}) => {
+  await sitDown(page, 'openThrowIn');
+  await expect(hint(page)).toHaveText('Du kannst reinwerfen!');
+  await expect(button(page, 'Karo 10')).toBeDisabled();
+  await tap(page, 'Herz 9');
+  await button(page, 'Reinwerfen').click();
+  await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+  await expect(button(page, 'Herz 9')).toBeHidden();
+  await expect(button(page, 'Verdeckte Karte 2')).toBeDisabled();
+  await expect(dock(page).getByRole('group', { name: 'Hand' }).getByRole('button')).toHaveCount(3);
+  await expect(page.getByLabel('Noch 12 Karten im Nachziehstapel')).toBeVisible();
+});
+
+test('a bomb can start with an open card and finish with cards in hand', async ({ page }) => {
+  await sitDown(page, 'mixedBomb');
+  await expect(hint(page)).toHaveText('Du bist dran. Ein Ass oder deine Bombe.');
+  await tap(page, 'Herz 5', 'Pik 5', 'Kreuz 5');
+  await expect(button(page, 'Legen')).toBeDisabled();
+  await expect(hint(page)).toHaveText('Das geht nur als Bombe aus vier gleichen.');
+  await tap(page, 'Karo 5');
+  await button(page, 'Bombe werfen').click();
+  await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+  await expect(button(page, 'Herz 5')).toBeHidden();
+  await expect(button(page, 'Pik 5')).toBeHidden();
+  await expect(button(page, 'Karo 6')).toBeVisible();
+  await expect(page.getByLabel('Noch 10 Karten im Nachziehstapel')).toBeVisible();
+});
+
 test('the open cards are played from the table', async ({ page }) => {
   await sitDown(page, 'open');
   await tap(page, 'Kreuz König');
