@@ -152,6 +152,7 @@ test('reactions of a full table cover no number, name, open card or pile', async
   ] as const;
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
+    expect(await button(page, 'Reagieren').boundingBox()).toMatchObject({ width: 44, height: 44 });
     show();
     await expect(page.getByRole('status', { name: /: Lachen$/ })).toHaveCount(5);
     const covered = await page.evaluate(async () => {
@@ -189,6 +190,10 @@ test('reactions of a full table cover no number, name, open card or pile', async
 
 test('the reactions stay open for a look, and a tap on a card puts them away', async ({ page }) => {
   await sitDown(page, 'reactions');
+  await expect(button(page, 'Lachen')).toBeHidden();
+  await button(page, 'Reagieren').click();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Lachen')).toBeHidden();
   await button(page, 'Reagieren').click();
   await expect(button(page, 'Lachen')).toBeInViewport({ ratio: 1 });
   await tap(page, 'Karo Bube');

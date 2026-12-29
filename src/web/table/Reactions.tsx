@@ -1,4 +1,4 @@
-import { SmilePlus } from 'lucide-react';
+import { Smile } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { REACTIONS, type Reaction } from '../../shared/protocol';
 import styles from './Reactions.module.css';
@@ -55,7 +55,7 @@ export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps
         data-showing={shown !== undefined}
         onClick={() => setIsOpen(!isOpen)}
       >
-        {shown ?? <SmilePlus size={24} />}
+        {shown ?? <Smile size={20} />}
       </button>
       {isOpen && canPick && (
         <div className={styles.choices} data-down={opensDown}>
