@@ -366,21 +366,21 @@ test('everybody at the table sees a reaction and who it is from, and nobody at a
   const before = structuredClone(anna.room);
 
   // The server knows who sent it and where they sit, whatever the message claims.
-  ben.react('😂', { seat: first, code: other.code });
+  ben.react('haha', { seat: first, code: other.code });
   await Promise.all(clients.map((client) => client.when(({ reactions }) => reactions.length > 0)));
-  anna.react('👏');
+  anna.react('grrr');
   await Promise.all(clients.map((client) => client.when(({ reactions }) => reactions.length > 1)));
   for (const client of clients) {
     assert.deepEqual(client.reactions, [
-      { seat: second, reaction: '😂' },
-      { seat: first, reaction: '👏' },
+      { seat: second, reaction: 'haha' },
+      { seat: first, reaction: 'grrr' },
     ]);
   }
 
   // The first thing the other table hears of is its own.
-  dora.react('🎉');
+  dora.react('pig');
   await cleo.when(({ reactions }) => reactions.length > 0);
-  assert.deepEqual(cleo.reactions, [{ seat: second, reaction: '🎉' }]);
+  assert.deepEqual(cleo.reactions, [{ seat: second, reaction: 'pig' }]);
 
   await ben.close();
   const back = new Client(code, tokens[second] ?? '');
@@ -423,25 +423,25 @@ test('reactions are limited for each player, not saved, and ignored from a conne
     room.connect('ben', ben);
     const savedBefore = saved;
 
-    room.react('ben', ben, '😂');
-    room.react('ben', ben, '😮');
-    room.react('anna', anna, '👍');
-    assert.deepEqual(seen, ['1 😂', '0 👍']);
+    room.react('ben', ben, 'haha');
+    room.react('ben', ben, 'bomb');
+    room.react('anna', anna, 'slam');
+    assert.deepEqual(seen, ['1 haha', '0 slam']);
     mock.timers.tick(REACTION_MS - 1);
-    room.react('ben', ben, '😮');
+    room.react('ben', ben, 'bomb');
     assert.equal(seen.length, 2);
     mock.timers.tick(1);
-    room.react('ben', ben, '😮');
-    assert.equal(seen.at(-1), '1 😮');
+    room.react('ben', ben, 'bomb');
+    assert.equal(seen.at(-1), '1 bomb');
 
     mock.timers.tick(REACTION_MS);
     const benAgain = () => {};
     room.connect('ben', benAgain);
     const savedAfterConnecting = saved;
-    room.react('ben', ben, '😢');
+    room.react('ben', ben, 'pile');
     assert.equal(seen.length, 3);
-    room.react('ben', benAgain, '🎉');
-    assert.equal(seen.at(-1), '1 🎉');
+    room.react('ben', benAgain, 'pig');
+    assert.equal(seen.at(-1), '1 pig');
 
     assert.equal(savedAfterConnecting - savedBefore, 1);
     assert.equal(saved, savedAfterConnecting);

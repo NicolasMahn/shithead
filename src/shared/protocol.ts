@@ -18,7 +18,19 @@ export type Wish =
   /** The player is unknown afterwards, so this ends the connection. */
   | { type: 'leave' };
 
-export const REACTIONS = ['👍', '👏', '😂', '😮', '😅', '😢', '😍', '🎉'] as const;
+/** What people say to each other over this game. The browser knows how each one looks. */
+export const REACTIONS = [
+  'grrr',
+  'haha',
+  'facepalm',
+  'slam',
+  'out',
+  'pile',
+  'bomb',
+  'blind',
+  'pig',
+  'shithead',
+] as const;
 export type Reaction = (typeof REACTIONS)[number];
 
 /** How long a reaction is shown. A player gets one at a time, so this is also how often they may. */

@@ -112,22 +112,22 @@ test('two players react to each other, also when it is not their turn', async ({
   const hintBefore = await hint(due).textContent();
 
   await button(idle, 'Reagieren').click();
-  await button(idle, 'Lachen').click();
-  await expect(button(idle, 'Lachen')).toBeHidden();
-  await expect(due.getByRole('status', { name: `${idleName}: Lachen` })).toBeVisible();
+  await button(idle, 'Auslachen').click();
+  await expect(button(idle, 'Auslachen')).toBeHidden();
+  await expect(due.getByRole('status', { name: `${idleName}: Auslachen` })).toBeVisible();
   // One at a time.
   await expect(button(idle, 'Reagieren')).toBeDisabled();
 
   await button(due, 'Reagieren').click();
-  await button(due, 'Applaus').click();
-  await expect(idle.getByRole('status', { name: `${dueName}: Applaus` })).toBeVisible();
+  await button(due, 'Knurren').click();
+  await expect(idle.getByRole('status', { name: `${dueName}: Knurren` })).toBeVisible();
   await expect(hint(due)).toHaveText(hintBefore ?? '');
 
-  await expect(due.getByRole('status', { name: `${idleName}: Lachen` })).toBeHidden();
+  await expect(due.getByRole('status', { name: `${idleName}: Auslachen` })).toBeHidden();
   await expect(button(idle, 'Reagieren')).toBeEnabled();
   await due.reload();
   await expect(dock(due)).toBeVisible();
-  await expect(due.getByRole('status', { name: /: (Lachen|Applaus)$/ })).toHaveCount(0);
+  await expect(due.getByRole('status', { name: /: (Auslachen|Knurren)$/ })).toHaveCount(0);
   await context.close();
 });
 
@@ -145,7 +145,7 @@ for (const { who, table, checked } of [
       server.onMessage((message) => socket.send(message));
       show = () => {
         for (const seat of [1, 2, 3, 4, 5]) {
-          socket.send(JSON.stringify({ type: 'reaction', seat, reaction: '😂' }));
+          socket.send(JSON.stringify({ type: 'reaction', seat, reaction: 'haha' }));
         }
       };
     });
@@ -164,11 +164,11 @@ for (const { who, table, checked } of [
         height: 44,
       });
       show();
-      await expect(page.getByRole('status', { name: /: Lachen$/ })).toHaveCount(5);
+      await expect(page.getByRole('status', { name: /: Auslachen$/ })).toHaveCount(5);
       const covered = await page.evaluate(async () => {
         await Promise.all(document.getAnimations().map(({ finished }) => finished));
         const all = (selector: string) => [...document.querySelectorAll(selector)];
-        const bubbles = all('[role="status"][aria-label$=": Lachen"]');
+        const bubbles = all('[role="status"][aria-label$=": Auslachen"]');
         const seats = bubbles.map((bubble) => bubble.closest('li'));
         const kept = [
           ...all('[data-place="pile"], [data-place="pile"] [data-card], [data-place="stock"]'),
@@ -208,25 +208,33 @@ test('a reaction is gone after the phone slept, also when its clock stood still'
   await page.clock.install();
   await sitDown(page, 'sleeping');
   await button(page, 'Reagieren').click();
-  await button(page, 'Lachen').click();
-  await expect(button(page, 'Reagieren')).toHaveText('😂');
+  await button(page, 'Auslachen').click();
+  await expect(button(page, 'Reagieren')).toHaveAttribute('data-showing', 'true');
   await page.clock.pauseAt(new Date(Date.now() + 1000));
   // What the browser says when the phone is unlocked.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(button(page, 'Reagieren')).toBeEnabled();
-  await expect(button(page, 'Reagieren')).toHaveText('');
+  await expect(button(page, 'Reagieren')).toHaveAttribute('data-showing', 'false');
 });
 
 test('the reactions stay open for a look, and a tap on a card puts them away', async ({ page }) => {
   await sitDown(page, 'reactions');
-  await expect(button(page, 'Lachen')).toBeHidden();
+  await expect(button(page, 'Auslachen')).toBeHidden();
   await button(page, 'Reagieren').click();
   await page.keyboard.press('Escape');
-  await expect(button(page, 'Lachen')).toBeHidden();
+  await expect(button(page, 'Auslachen')).toBeHidden();
   await button(page, 'Reagieren').click();
-  await expect(button(page, 'Lachen')).toBeInViewport({ ratio: 1 });
+  for (const [width, height] of [
+    [667, 300],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // The first and the last one, so all of them.
+    await expect(button(page, 'Knurren')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'Shithead')).toBeInViewport({ ratio: 1 });
+  }
   await tap(page, 'Karo Bube');
-  await expect(button(page, 'Lachen')).toBeHidden();
+  await expect(button(page, 'Auslachen')).toBeHidden();
   await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -549,10 +557,14 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await expect(result.getByLabel('1 mal Shithead')).toBeVisible();
   await expect(result.getByRole('button', { name: 'Noch eine Runde' })).toBeFocused();
   await result.getByRole('button', { name: 'Reagieren' }).click();
-  await result.getByRole('button', { name: 'Feiern' }).click();
-  await expect(result.getByRole('status', { name: 'Nicolas: Feiern' })).toBeVisible();
-  await expect(result.getByText('🎉')).toHaveCount(1);
+  await result.getByRole('button', { name: 'Schwein gehabt' }).click();
+  await expect(result.getByRole('status', { name: 'Nicolas: Schwein gehabt' })).toBeVisible();
+  // The tally shows it, so the button does not.
   await expect(result.getByRole('button', { name: 'Reagieren' })).toBeDisabled();
+  await expect(result.getByRole('button', { name: 'Reagieren' })).toHaveAttribute(
+    'data-showing',
+    'false',
+  );
   // Browsers let nobody keep a dialog open against repeated Escape or Back. The game needs an answer.
   for (let times = 0; times < 4; times++) await page.keyboard.press('Escape');
   await result.getByRole('button', { name: 'Noch eine Runde' }).click();

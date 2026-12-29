@@ -8,8 +8,10 @@
   width: 44px;
   height: 44px;
   color: var(--text-soft);
-  font-size: 22px;
-  line-height: 1;
+}
+
+.trigger[data-showing='true'] {
+  padding: 6px;
 }
 
 .trigger:disabled:not([data-showing='true']) {
@@ -20,8 +22,10 @@
   position: absolute;
   right: 0;
   bottom: 100%;
+  /* Five side by side are as wide as the smallest phones allow. */
+  --choice: 56px;
   display: grid;
-  grid-template-columns: repeat(4, 44px);
+  grid-template-columns: repeat(5, var(--choice));
   border-radius: var(--radius);
   background: var(--felt-raised);
 }
@@ -32,18 +36,21 @@
 }
 
 .choices button {
-  height: 44px;
+  height: var(--choice);
+  padding: 5px;
   border-radius: var(--radius);
-  font-size: 24px;
-  line-height: 1;
 }
 
 .bubble {
   --size: var(--bubble, 26px);
   display: grid;
-  place-items: center;
   width: var(--size);
   height: var(--size);
-  font-size: calc(var(--size) * 0.85);
-  line-height: 1;
+}
+
+/* A phone on its side has little room above the button. */
+@media (max-height: 480px) {
+  .choices {
+    --choice: 48px;
+  }
 }

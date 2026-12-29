@@ -1,17 +1,20 @@
 import { Smile } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { REACTIONS, type Reaction } from '../../shared/protocol';
+import { ReactionArt } from './ReactionArt';
 import styles from './Reactions.module.css';
 
 const REACTION_NAMES: Record<Reaction, string> = {
-  '👍': 'Daumen hoch',
-  '👏': 'Applaus',
-  '😂': 'Lachen',
-  '😮': 'Staunen',
-  '😅': 'Schwitzen',
-  '😢': 'Weinen',
-  '😍': 'Verliebt',
-  '🎉': 'Feiern',
+  grrr: 'Knurren',
+  haha: 'Auslachen',
+  facepalm: 'Hand vors Gesicht',
+  slam: 'Auf den Tisch hauen',
+  out: 'Angeben',
+  pile: 'Unterm Stapel',
+  bomb: 'Bombe',
+  blind: 'Blind zittern',
+  pig: 'Schwein gehabt',
+  shithead: 'Shithead',
 };
 
 interface PickerProps {
@@ -56,7 +59,7 @@ export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps
         data-showing={shown !== undefined}
         onClick={() => setIsOpen(!isOpen)}
       >
-        {shown ?? <Smile size={20} />}
+        {shown ? <ReactionArt reaction={shown} /> : <Smile size={20} />}
       </button>
       {isOpen && onPick && (
         <div className={styles.choices} data-down={opensDown}>
@@ -70,7 +73,7 @@ export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps
                 setIsOpen(false);
               }}
             >
-              {reaction}
+              <ReactionArt reaction={reaction} />
             </button>
           ))}
         </div>
@@ -91,7 +94,7 @@ export function ReactionBubble({ name, reaction }: BubbleProps) {
       className={styles.bubble}
       aria-label={`${name}: ${REACTION_NAMES[reaction]}`}
     >
-      {reaction}
+      <ReactionArt reaction={reaction} />
     </span>
   );
 }
