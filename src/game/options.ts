@@ -18,6 +18,8 @@ export interface TableOptions {
   turningJack: boolean;
   /** Whoever can complete four of a kind may do so when it is not their turn. */
   throwingIn: boolean;
+  /** Whoever is out sees every card. Tables saved before this choice existed play without it. */
+  openToWatchers: boolean;
 }
 
 export const DEFAULT_OPTIONS: TableOptions = {
@@ -27,6 +29,7 @@ export const DEFAULT_OPTIONS: TableOptions = {
   skippingEight: true,
   turningJack: false,
   throwingIn: true,
+  openToWatchers: true,
 };
 
 /** One deck is enough for five. */

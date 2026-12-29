@@ -30,7 +30,15 @@ function everyTable(players: PlayerCount): TableOptions[] {
       both.flatMap((skippingEight) =>
         both.flatMap((turningJack) =>
           both.map((throwingIn) => {
-            return { players, invisibleThree, lowerSeven, skippingEight, turningJack, throwingIn };
+            return {
+              players,
+              invisibleThree,
+              lowerSeven,
+              skippingEight,
+              turningJack,
+              throwingIn,
+              openToWatchers: true,
+            };
           }),
         ),
       ),

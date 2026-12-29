@@ -5,6 +5,15 @@
   gap: calc(var(--card) * 0.12);
 }
 
+.row[data-shown='true'] {
+  --peek: calc(var(--card) * 0.76);
+}
+
+/* The color of the backs tells cards that still lie face down from open ones. */
+.row[data-shown='true'] .blind > * {
+  outline: 2px solid var(--back);
+}
+
 .slot {
   position: relative;
   display: block;

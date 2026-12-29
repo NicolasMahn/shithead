@@ -25,7 +25,7 @@ The app explains all rules in German (the menu at the table). Every family plays
 | `src/web`    | The React interface. Uses the same rule checks to explain a move before it is made. |
 | `src/shared` | The messages between the two.                                                       |
 
-ESLint enforces these borders. The browser only ever receives what its player may see (`viewFor`), and the bots decide from the same view. Nobody can look at a face-down card, not even its owner.
+ESLint enforces these borders. The browser only ever receives what its player may see (`viewFor`), and the bots decide from the same view. No player can look at a face-down card, not even its owner. Whoever is out sees all cards, unless the table switched that off.
 
 Each table is a small JSON file in `DATA_DIR`, so games survive a restart. Tables nobody used for 14 days are deleted. When the saved shape changes, raise `FORMAT` in `src/server/store.ts`.
 

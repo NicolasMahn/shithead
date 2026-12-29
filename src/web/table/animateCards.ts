@@ -37,8 +37,8 @@ function moveCards(
 ) {
   let moved = 0;
   for (const element of document.querySelectorAll<HTMLElement>('[data-card]')) {
-    const from =
-      cards.get(element.dataset.card ?? '') ?? places.get(originOf(element, before, after));
+    const origin = originOf(element, before, after);
+    const from = cards.get(element.dataset.card ?? '') ?? (origin && places.get(origin));
     const to = element.getBoundingClientRect();
     if (!from || to.width === 0 || moved >= MAX_ANIMATED) continue;
     const x = from.left + from.width / 2 - (to.left + to.width / 2);
@@ -62,9 +62,10 @@ function moveCards(
   }
 }
 
-/** Where a card was that nobody could see before. */
-function originOf(element: HTMLElement, before: PlayerView, after: PlayerView): string {
+/** Where a card was that nobody could see before. Null if it only turned its face up. */
+function originOf(element: HTMLElement, before: PlayerView, after: PlayerView): string | null {
   if (!element.closest('[data-pile]')) {
+    if (!before.holdings && after.holdings) return null;
     return before.pile.length > 0 && after.pile.length === 0 ? 'pile' : 'stock';
   }
   const played = after.events.findLast(({ type }) => type === 'played');

@@ -223,6 +223,16 @@ test('nobody learns more than they could see at a real table', () => {
   }
 });
 
+test('whoever is out sees all cards, if the table wants that', () => {
+  const setup = { players: ['', '5c|9h|Kh', '4s||6d'] };
+  const game = table(setup);
+  assert.deepEqual(viewFor(game, 0).holdings, game.round.holdings);
+  assert.equal(viewFor(game, 1).holdings, null);
+
+  const closed = table({ ...setup, options: { openToWatchers: false } });
+  assert.equal(viewFor(closed, 0).holdings, null);
+});
+
 test('a move never changes the game it started from', () => {
   const freeze = (value: unknown) => {
     if (typeof value !== 'object' || value === null) return;

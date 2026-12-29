@@ -1,20 +1,22 @@
 import type { Card } from '../../game/cards';
-import type { PlayerTable } from '../../game/types';
+import type { Holding, PlayerTable } from '../../game/types';
 import { CardBack, CardFace, SmallCardFace } from './CardFace';
 import { cardName } from './presentation';
 import styles from './TableCards.module.css';
 
+interface Props {
+  table: PlayerTable;
+  /** What lies face down, or null for those who may not know. */
+  blind: Holding['blind'] | null;
+}
+
 /** Somebody else's cards on the table, each open one on top of a face-down one. */
-export function TableCards({ table }: { table: PlayerTable }) {
+export function TableCards({ table, blind }: Props) {
   return (
-    <span className={styles.row}>
+    <span className={styles.row} data-shown={blind !== null}>
       {table.open.map((card, index) => (
         <span key={index} className={styles.slot}>
-          {table.blind[index] && (
-            <span className={styles.blind} role="img" aria-label="Verdeckte Karte">
-              <CardBack />
-            </span>
-          )}
+          {table.blind[index] && <BlindCard card={blind?.[index] ?? null} isCovered={!!card} />}
           {card && (
             <span
               key={card.id}
@@ -28,6 +30,19 @@ export function TableCards({ table }: { table: PlayerTable }) {
           )}
         </span>
       ))}
+    </span>
+  );
+}
+
+function BlindCard({ card, isCovered }: { card: Card | null; isCovered: boolean }) {
+  return (
+    <span
+      className={styles.blind}
+      role="img"
+      aria-label={card ? `Verdeckt: ${cardName(card)}` : 'Verdeckte Karte'}
+      data-card={card?.id}
+    >
+      {card ? <SmallCardFace card={card} isCovered={isCovered} /> : <CardBack />}
     </span>
   );
 }
