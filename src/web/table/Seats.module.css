@@ -1,12 +1,16 @@
 .seats {
+  /* Always free for the reactions, so none covers anything and nothing moves for one. */
+  --lane: clamp(48px, 9dvh, 88px);
   display: flex;
   justify-content: center;
   gap: 6px;
+  padding-bottom: var(--lane);
   list-style: none;
 }
 
 /* A flex item that measures itself, so three cards always fit side by side. */
 .seat {
+  position: relative;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -61,8 +65,7 @@
   padding-bottom: calc(var(--card) * 0.62 + 8px);
 }
 
-.seat > .shown,
-.seat > .shown ~ .reaction {
+.seat > .shown {
   --card: min(24px, calc((100cqw - 4px) / 3));
 }
 
@@ -133,34 +136,19 @@
   color: var(--brass-ink);
 }
 
-.seat[data-active='true'] .held,
-.seat[data-active='true'] .held ~ .reaction {
+.seat[data-active='true'] .held {
   transform: translateY(-3px);
 }
 
-/*
- * Takes no room between the hand and the cards on the table, and reaches up over the backs from the
- * number on. Everything else here matters for the next move.
- */
+/* Below the name. As big as the lane and the seat allow. */
 .reaction {
-  --bubble: 26px;
-  --lift: 28px;
-  position: relative;
+  --bubble: min(100cqw, var(--lane) - 4px);
+  position: absolute;
   z-index: 2;
-  order: -1;
-  display: grid;
-  align-content: end;
-  height: 0;
-  margin-bottom: var(--lift);
-  margin-top: calc(var(--lift) * -1);
+  top: calc(100% + 4px);
+  left: 50%;
+  translate: -50%;
   pointer-events: none;
-  transition: transform 0.2s;
-}
-
-/* An open hand has no backs, but the last row of its cards is empty below the rank. */
-.shown ~ .reaction {
-  --bubble: calc(var(--card) * 0.67 + 7px);
-  --lift: 0px;
 }
 
 /* Whoever is out still has something to say. */
@@ -176,6 +164,8 @@
 
 @media (min-width: 760px) and (min-height: 481px) {
   .seats {
+    /* As much as the table has to spare. */
+    --lane: clamp(56px, 22dvh - 116px, 100px);
     gap: 18px;
   }
 
@@ -196,14 +186,8 @@
     min-height: 61px;
   }
 
-  .seat > .shown,
-  .seat > .shown ~ .reaction {
+  .seat > .shown {
     --card: 30px;
-  }
-
-  .held ~ .reaction {
-    --bubble: 32px;
-    --lift: 36px;
   }
 
   .count {
@@ -214,6 +198,31 @@
   .name {
     padding: 3px 12px;
     font-size: 15px;
+  }
+}
+
+/* A short screen needs the room for the reactions. The backs only say that there are cards. */
+@media (max-height: 620px) {
+  .held {
+    height: 36px;
+  }
+
+  .seat > .held {
+    --card: 18px;
+  }
+
+  .count {
+    top: 12px;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 560px) {
+  .seats {
+    --lane: clamp(48px, 16dvh, 64px);
+  }
+
+  .seat > * {
+    --card: min(8dvh, calc(100cqw / 3.3));
   }
 }
 

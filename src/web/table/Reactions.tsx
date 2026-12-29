@@ -61,7 +61,13 @@ export function ReactionPicker({ isShithead, shown, onPick, opensDown = false }:
         data-showing={shown !== undefined}
         onClick={() => setIsOpen(!isOpen)}
       >
-        {shown ? <ReactionArt reaction={shown} isShithead={isShithead} /> : <Smile size={20} />}
+        {shown ? (
+          <span className={styles.own}>
+            <ReactionArt reaction={shown} isShithead={isShithead} />
+          </span>
+        ) : (
+          <Smile size={20} />
+        )}
       </button>
       {isOpen && onPick && (
         <div className={styles.choices} data-down={opensDown}>

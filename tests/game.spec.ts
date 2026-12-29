@@ -132,8 +132,8 @@ test('two players react to each other, also when it is not their turn', async ({
 });
 
 for (const { who, table, checked } of [
-  // Pile, its card, the stock and the card in the text, and for each of five players a number, three cards and a name.
-  { who: 'for those who play', table: 'sixReactions', checked: 29 },
+  // Pile, its card, the stock and the card in the text, the own six cards, and for each of five players a number, three cards and a name.
+  { who: 'for those who play', table: 'sixReactions', checked: 35 },
   // No numbers, but 16 cards in hands and 15 face down.
   { who: 'for those who are out and see all cards', table: 'sixWatching', checked: 55 },
 ] as const) {
@@ -144,7 +144,7 @@ for (const { who, table, checked } of [
       socket.onMessage((message) => server.send(message));
       server.onMessage((message) => socket.send(message));
       show = () => {
-        for (const seat of [1, 2, 3, 4, 5]) {
+        for (const seat of [0, 1, 2, 3, 4, 5]) {
           socket.send(JSON.stringify({ type: 'reaction', seat, reaction: 'haha' }));
         }
       };
@@ -163,6 +163,17 @@ for (const { who, table, checked } of [
         width: 44,
         height: 44,
       });
+      await expect(page.getByRole('status', { name: /: Auslachen$/ })).toHaveCount(0);
+      const places = () =>
+        page.locator('[data-card], [data-place], li > *').evaluateAll((elements) =>
+          elements
+            .filter((element) => !element.querySelector('[aria-label$=": Auslachen"]'))
+            .map((element) => {
+              const { x, y } = element.getBoundingClientRect();
+              return [x, y].map(Math.round);
+            }),
+        );
+      const before = await places();
       show();
       await expect(page.getByRole('status', { name: /: Auslachen$/ })).toHaveCount(5);
       const covered = await page.evaluate(async () => {
@@ -173,24 +184,23 @@ for (const { who, table, checked } of [
         const kept = [
           ...all('[data-place="pile"], [data-place="pile"] [data-card], [data-place="stock"]'),
           ...all('[data-latest="true"] > span'),
+          ...all('section [data-card]'),
           ...seats.flatMap((seat) => [
             ...(seat?.querySelectorAll('[aria-label$="Handkarten"], [data-card]') ?? []),
             ...(seat?.children[2] ? [seat.children[2]] : []),
           ]),
         ];
-        const hits = [...bubbles, ...all('[aria-label="Reagieren"]')].flatMap((bubble) => {
+        const hits = [...bubbles, ...all('[aria-label="Reagieren"] svg')].flatMap((bubble) => {
           const a = bubble.getBoundingClientRect();
           const isCut = a.top < 0 || a.left < 0 || a.right > innerWidth;
           return [
             ...(isCut ? ['cut off'] : []),
+            ...(a.width < 44 ? ['too small'] : []),
             ...kept.flatMap((element) => {
               const b = element.getBoundingClientRect();
-              // Below its rank, a covered card is empty.
-              const isCovered = element.querySelector('[data-covered="true"]');
-              const bottom = isCovered ? b.top + b.width * 0.75 : b.bottom;
               const isHit =
                 Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
-                Math.min(a.bottom, bottom) - Math.max(a.top, b.top) > 0.5;
+                Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
               return isHit ? [element.getAttribute('aria-label') ?? element.textContent] : [];
             }),
           ];
@@ -198,6 +208,7 @@ for (const { who, table, checked } of [
         return { checked: kept.length, hits };
       });
       expect(covered, `at ${width} × ${height}`).toEqual({ checked, hits: [] });
+      expect(await places(), 'nothing moves for a reaction').toEqual(before);
     }
   });
 }

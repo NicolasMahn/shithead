@@ -123,6 +123,21 @@
   font-weight: 600;
 }
 
+/* What happened before makes room for the reactions. */
+@media (max-height: 620px) {
+  .center {
+    row-gap: 12px;
+  }
+
+  .events {
+    min-height: 3em;
+  }
+
+  .events li:nth-last-child(n + 3) {
+    display: none;
+  }
+}
+
 /* A phone on its side has no room for what happened before. */
 @media (max-height: 480px) {
   .events {
