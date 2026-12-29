@@ -561,6 +561,18 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await expect(button(page, 'Fertig getauscht')).toBeEnabled();
 });
 
+test('the result opens at its top, also when a phone on its side cannot show all of it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 667, height: 300 });
+  await sitDown(page, 'lastCardSideways');
+  await tap(page, 'Kreuz König');
+  await button(page, 'Legen').click();
+  const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
+  await expect(result.getByRole('button', { name: 'Noch eine Runde' })).toBeFocused();
+  await expect(result.getByRole('button', { name: 'Reagieren' })).toBeInViewport({ ratio: 1 });
+});
+
 test('whoever is out sees what the others hold and have face down', async ({ page }) => {
   await sitDown(page, 'watching');
   const erna = page.getByRole('listitem', { name: 'Erna' });

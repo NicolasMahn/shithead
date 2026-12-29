@@ -30,6 +30,7 @@ export const TABLES = {
   open: 'HHHH',
   blind: 'JJJJ',
   lastCard: 'KKKK',
+  lastCardSideways: 'DDDH',
   watching: 'NNNN',
 } as const;
 
@@ -45,6 +46,8 @@ const turn = () =>
     pile: '4h 6s 9c',
     stock: 20,
   });
+
+const lastCard = () => table({ players: ['Kc', '5c 8h Jh'], pile: '9c Qc' });
 
 /** Seat 0 is the person in the browser, the others are bots. */
 const GAMES: Record<keyof typeof TABLES, () => Game> = {
@@ -124,7 +127,8 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
       pile: '9c Jc Qc',
     }),
   blind: () => table({ players: ['||6c', '5c 8h Jh|Kd 2s Ah|7c 7d 7h'], pile: '9c Qc' }),
-  lastCard: () => table({ players: ['Kc', '5c 8h Jh'], pile: '9c Qc' }),
+  lastCard,
+  lastCardSideways: lastCard,
   sixWatching: () =>
     withLongEvent(
       table({
