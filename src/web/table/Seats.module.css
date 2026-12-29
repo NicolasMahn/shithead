@@ -61,7 +61,8 @@
 }
 
 .strip {
-  height: calc(var(--card) * 0.8);
+  height: calc(var(--card) * 1.42);
+  margin-bottom: calc(var(--card) * -0.62);
 }
 
 .count {
