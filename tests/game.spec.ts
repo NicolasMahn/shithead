@@ -119,7 +119,7 @@ test('taking the pile although something fits needs a second tap', async ({ page
   await expect(button(page, 'Kreuz 9')).toBeVisible();
 });
 
-test('nothing is lost while a phone that slept connects again', async ({ page }) => {
+test('a move made while the phone connects again is kept', async ({ page }) => {
   let letThrough = () => {};
   let isSlow = false;
   await page.routeWebSocket(/live$/, async (socket) => {
@@ -128,11 +128,13 @@ test('nothing is lost while a phone that slept connects again', async ({ page })
   });
   await sitDown(page, 'reconnect');
   await tap(page, 'Karo Bube');
-  await expect(button(page, 'Legen')).toBeEnabled();
 
   isSlow = true;
   // What the browser says when the phone is unlocked.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await button(page, 'Legen').click();
+  await expect(page.getByText('Schlechte Verbindung. Dein Zug ist gemerkt.')).toBeVisible();
+  await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(page, 'Legen')).toBeDisabled();
   await page.getByRole('button', { name: 'Menü' }).click();
   await page.getByRole('button', { name: 'Tisch verlassen' }).click();
@@ -141,9 +143,144 @@ test('nothing is lost while a phone that slept connects again', async ({ page })
   await leaving.getByRole('button', { name: 'Schließen' }).click();
 
   letThrough();
-  await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
-  await button(page, 'Legen').click();
   await expect(button(page, 'Karo Bube')).toBeHidden();
+  await expect(page.getByText('Schlechte Verbindung')).toBeHidden();
+});
+
+/**
+ * A connection that dies without a word when the returned function is called. The ones after it
+ * live. `hears` says whether the server still gets what the browser sends.
+ */
+async function connectOnceBadly(page: Page, { hears }: { hears: boolean }) {
+  let isDead = false;
+  let connections = 0;
+  await page.routeWebSocket(/live$/, (socket) => {
+    const isBad = connections++ === 0;
+    const server = socket.connectToServer();
+    socket.onMessage((message) => {
+      if (hears || !(isBad && isDead)) server.send(message);
+    });
+    server.onMessage((message) => {
+      if (!(isBad && isDead)) socket.send(message);
+    });
+    // The server ends it, but on a dead connection nobody hears of that either.
+    server.onClose((code, reason) => {
+      if (!(isBad && isDead)) void socket.close({ code, reason });
+    });
+  });
+  return () => {
+    isDead = true;
+  };
+}
+
+for (const lost of ['move', 'answer'] as const) {
+  test(`a dead connection is noticed, and the ${lost} it swallowed is not missed`, async ({
+    page,
+  }) => {
+    const die = await connectOnceBadly(page, { hears: lost === 'answer' });
+    await sitDown(page, lost === 'move' ? 'lostMove' : 'lostAnswer');
+    await tap(page, 'Karo Bube', 'Pik Bube');
+    die();
+    await button(page, 'Legen').click();
+    await expect(page.getByText('Schlechte Verbindung. Dein Zug ist gemerkt.')).toBeVisible();
+    await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
+
+    await expect(button(page, 'Karo Bube')).toBeHidden({ timeout: 15_000 });
+    await expect(button(page, 'Pik Bube')).toBeHidden();
+    await expect(hint(page)).not.toHaveText('Da war jemand schneller. Schau noch einmal hin.');
+  });
+}
+
+test('whoever leaves over a dead connection does not stay at the table', async ({ page }) => {
+  const die = await connectOnceBadly(page, { hears: false });
+  await sitDown(page, 'lostLeave');
+  const table = page.url();
+  await page.getByRole('button', { name: 'Menü' }).click();
+  await page.getByRole('button', { name: 'Tisch verlassen' }).click();
+  die();
+  const leaving = page.getByRole('dialog', { name: 'Tisch verlassen' });
+  await leaving.getByRole('button', { name: 'Tisch verlassen' }).click();
+  await expect(page.getByRole('button', { name: 'Tisch eröffnen' })).toBeVisible({
+    timeout: 15_000,
+  });
+  const code = new URL(table).pathname.slice(1);
+  const invitation = await page.request.get(`/api/rooms/${code}`);
+  expect(await invitation.json()).toMatchObject({ names: [] });
+});
+
+test('whoever leaves a game can come back to their own cards', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await page.getByRole('button', { name: /starten$/ }).click();
+  await expect(dock(page)).toBeVisible();
+  const cards = () =>
+    dock(page)
+      .getByRole('button')
+      .evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')).filter(Boolean));
+  await expect.poll(async () => (await cards()).length).toBeGreaterThan(2);
+  const before = await cards();
+
+  await page.getByRole('button', { name: 'Menü' }).click();
+  await page.getByRole('button', { name: 'Tisch verlassen' }).click();
+  const leaving = page.getByRole('dialog', { name: 'Tisch verlassen' });
+  await leaving.getByRole('button', { name: 'Tisch verlassen' }).click();
+  await page.getByRole('button', { name: /^Zurück an Tisch/ }).click();
+  await page.getByRole('button', { name: 'Mitspielen' }).click();
+  await expect.poll(cards).toEqual(before);
+});
+
+test('joining over a bad connection takes one seat, also after a reload', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('radio', { name: '6' }).click();
+  await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await expect(page.getByText('Nicolas (du)')).toBeVisible();
+
+  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
+  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
+  const friend = await context.newPage();
+  let asked = 0;
+  await friend.route(/api\/rooms/, (route) =>
+    route.request().method() === 'GET' && asked++ === 0 ? route.abort() : route.continue(),
+  );
+  await friend.goto(page.url());
+  await expect(friend.getByText('Schlechte Verbindung')).toBeVisible();
+
+  /** What gets lost: at first the request, then only the answer to it. */
+  let isHeard = false;
+  let late: string | null = null;
+  let joined = 0;
+  await friend.route(/players$/, async (route) => {
+    if (isHeard) await route.fetch();
+    else late ??= route.request().postData();
+    joined++;
+    await route.abort();
+  });
+  const join = async (attempts: number) => {
+    joined = 0;
+    await friend.getByLabel('Dein Name').fill('Mara');
+    await friend.getByRole('button', { name: 'Mitspielen' }).click();
+    await expect.poll(() => joined).toBe(attempts);
+    await friend.reload();
+  };
+  await join(1);
+  isHeard = true;
+  // It tries again on its own.
+  await join(2);
+  await expect(friend.getByText('Mara (du)')).toBeVisible();
+
+  // The very first request arrives after all.
+  const path = `/api/rooms${new URL(page.url()).pathname}/players`;
+  const answer = await friend.request.post(path, { data: JSON.parse(late ?? '') });
+  expect(answer.status()).toBe(204);
+  await friend.reload();
+  await expect(friend.getByText('Mara (du)')).toBeVisible();
+  await expect(friend.getByRole('button', { name: 'Hier sitzen' })).toHaveCount(4);
+  await context.close();
 });
 
 test('when nothing fits, one tap takes the pile', async ({ page }) => {

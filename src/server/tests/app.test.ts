@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,15 +7,11 @@ import { afterEach, beforeEach, mock, test } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import WebSocket from 'ws';
 import { chooseAction } from '../../game/bot';
+import { RuleError } from '../../game/engine';
 import { DEFAULT_OPTIONS, type TableOptions } from '../../game/options';
-import { playing, table } from '../../game/tests/testing';
+import { codesOf, id, playing, table } from '../../game/tests/testing';
 import type { Action } from '../../game/types';
-import {
-  CLOSE_UNKNOWN,
-  type ClientMessage,
-  type RoomView,
-  type ServerMessage,
-} from '../../shared/protocol';
+import { CLOSE_UNKNOWN, type RoomView, type ServerMessage, type Wish } from '../../shared/protocol';
 import { buildApp } from '../app';
 import { newRoomState, Room } from '../room';
 
@@ -27,7 +24,12 @@ async function start(botDelayMs = 0) {
   mkdirSync(webDirectory, { recursive: true });
   writeFileSync(join(webDirectory, 'index.html'), 'the page');
   writeFileSync(join(webDirectory, 'icon.svg'), 'the icon');
-  app = await buildApp({ dataDirectory: join(directory, 'rooms'), webDirectory, botDelayMs });
+  app = await buildApp({
+    dataDirectory: join(directory, 'rooms'),
+    webDirectory,
+    botDelayMs,
+    absentAfterMs: 0,
+  });
   address = await app.listen({ host: '127.0.0.1', port: 0 });
 }
 
@@ -53,6 +55,7 @@ async function post<T>(path: string, body: unknown): Promise<{ status: number; b
 /** A player as the browser would be: it only knows what the server sent. */
 class Client {
   readonly socket: WebSocket;
+  number = 0;
   room: RoomView | null = null;
   refusals: string[] = [];
   onRoom: (room: RoomView) => void = () => {};
@@ -60,11 +63,11 @@ class Client {
 
   constructor(code: string, token: string) {
     this.socket = new WebSocket(`${address.replace('http', 'ws')}/api/rooms/${code}/live`);
-    this.socket.on('open', () => this.send({ type: 'hello', token }));
+    this.socket.on('open', () => this.socket.send(JSON.stringify({ type: 'hello', token })));
     this.socket.on('message', (data: Buffer) => {
       const message = JSON.parse(data.toString()) as ServerMessage;
       if (message.type === 'room') this.room = message.room;
-      else this.refusals.push(message.reason);
+      if (message.type === 'refused') this.refusals.push(message.reason);
       if (this.room && message.type === 'room') this.onRoom(this.room);
       this.#waiting = this.#waiting.filter(({ until, resolve }) => {
         if (!until()) return true;
@@ -82,12 +85,14 @@ class Client {
     return status.ready.length === (game?.tables.length ?? 0) - 1;
   }
 
-  send(message: ClientMessage) {
-    this.socket.send(JSON.stringify(message));
+  send(wish: Wish) {
+    this.number += 1;
+    this.socket.send(JSON.stringify({ type: 'wish', number: this.number, wish }));
   }
 
   play(action: Action) {
-    this.send({ type: 'play', move: this.room?.game?.move ?? 0, action });
+    const { round = 0, move = 0 } = this.room?.game ?? {};
+    this.send({ type: 'play', round, move, action });
   }
 
   when(until: (client: Client) => boolean): Promise<void> {
@@ -120,8 +125,9 @@ async function open(options: Partial<TableOptions>, ...names: string[]) {
   });
   const tokens = [body.token];
   for (const name of guests) {
-    const joined = await post<{ token: string }>(`/api/rooms/${body.code}/players`, { name });
-    tokens.push(joined.body.token);
+    const token = randomUUID();
+    await post(`/api/rooms/${body.code}/players`, { name, token });
+    tokens.push(token);
   }
   const clients = tokens.map((token) => new Client(body.code, token));
   await Promise.all(clients.map((client) => client.when(({ room }) => room !== null)));
@@ -136,7 +142,7 @@ test('two people and two bots play two rounds over the network', async () => {
   clients[first]?.send({ type: 'start' });
   for (const client of clients) client.playAlone();
   await Promise.all(clients.map((client) => client.when(isOver)));
-  for (const client of clients) client.send({ type: 'nextRound' });
+  for (const client of clients) client.send({ type: 'nextRound', round: 1 });
   await Promise.all(clients.map((client) => client.when(({ room }) => room?.game?.round === 2)));
   await Promise.all(clients.map((client) => client.when(isOver)));
   assert.equal(clients[first]?.room?.game?.results.length, 2);
@@ -190,12 +196,133 @@ test('whoever leaves a running game is replaced by a bot, and a newcomer can tak
   const { code, clients } = await open({ players: 3 }, 'Anna', 'Ben', 'Cleo');
   const [anna, ben] = clients;
   assert.ok(anna && ben);
-  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Dora' })).status, 409);
+  const dora = { name: 'Dora', token: randomUUID() };
+  assert.equal((await post(`/api/rooms/${code}/players`, dora)).status, 409);
   anna.send({ type: 'start' });
   ben.send({ type: 'leave' });
   await anna.when(({ room }) => room?.seats[second]?.kind === 'bot');
-  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Dora' })).status, 201);
+  assert.equal((await post(`/api/rooms/${code}/players`, dora)).status, 204);
   await anna.when(({ room }) => room?.seats[second]?.name === 'Dora');
+});
+
+test('whoever asks for a seat again, because no answer came, still gets only one', async () => {
+  const { code, clients } = await open({ players: 3 }, 'Anna');
+  const ben = { name: 'Ben', token: randomUUID() };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    assert.equal((await post(`/api/rooms/${code}/players`, ben)).status, 204);
+  }
+  await clients[first]?.when(({ room }) => room?.seats[second]?.name === 'Ben');
+  assert.equal(clients[first]?.room?.seats[2], null);
+});
+
+test('a wish counts once, however often and late a bad connection delivers it', () => {
+  const game = table({
+    players: ['4c 9h|5s', '5c|Kd'],
+    status: { phase: 'swap', ready: [] },
+  });
+  const seats = ['anna', 'ben'].map((token) => {
+    return { kind: 'human' as const, name: token, token, standIn: false };
+  });
+  const room = new Room(
+    { ...newRoomState('BBBBB', game.options), seats, game },
+    { botDelayMs: 0, absentAfterMs: 0, onChange: () => {} },
+  );
+  const seen: RoomView[] = [];
+  room.connect('anna', (message) => {
+    if (message.type === 'room') seen.push(message.room);
+  });
+  const swap = (hand: string, open: string): Wish => {
+    return {
+      type: 'play',
+      round: 1,
+      move: 0,
+      action: { type: 'swap', hand: id(hand), open: id(open) },
+    };
+  };
+  const handNow = () => codesOf(seen.at(-1)?.game?.hand ?? []);
+
+  room.handle('anna', 1, swap('9h', '5s'));
+  assert.equal(handNow(), '4c 5s');
+  room.handle('anna', 1, swap('9h', '5s'));
+  room.handle('anna', 2, swap('5s', '9h'));
+  assert.equal(handNow(), '4c 9h');
+  room.handle('anna', 1, swap('9h', '5s'));
+  assert.equal(handNow(), '4c 9h');
+  assert.equal(seen.at(-1)?.heard, 2);
+
+  // A refusal is an answer, too.
+  assert.throws(() => room.handle('anna', 3, swap('Kd', '5s')), RuleError);
+  room.handle('anna', 3, swap('9h', '5s'));
+  assert.equal(handNow(), '4c 9h');
+  assert.equal(seen.at(-1)?.heard, 3);
+  room.close();
+});
+
+test('what was meant for an earlier round does not count for a later one', () => {
+  const over = table({ players: ['', 'Kc'], status: { phase: 'over', shithead: 1 } });
+  const game = { ...over, round: { ...over.round, number: 2 } };
+  const seats = ['anna', 'ben'].map((token) => {
+    return { kind: 'human' as const, name: token, token, standIn: false };
+  });
+  const state = { ...newRoomState('BBBBB', game.options), seats, game };
+  const room = new Room(state, {
+    botDelayMs: 0,
+    absentAfterMs: 0,
+    onChange: () => {},
+  });
+  room.handle('anna', 1, { type: 'nextRound', round: 1 });
+  assert.deepEqual(state.ready, []);
+  assert.throws(
+    () => room.handle('anna', 2, { type: 'play', round: 1, move: 0, action: { type: 'take' } }),
+    { fault: 'tooLate' },
+  );
+  room.handle('anna', 3, { type: 'nextRound', round: 2 });
+  assert.equal(state.game.round.number, 3);
+  room.close();
+});
+
+test('nobody counts as gone while they only connect', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const game = table({ players: ['', 'Kc'], status: { phase: 'over', shithead: 1 } });
+    const seats = ['anna', 'ben'].map((token) => {
+      return { kind: 'human' as const, name: token, token, standIn: false };
+    });
+    const room = new Room(
+      { ...newRoomState('BBBBB', game.options), seats, game },
+      { botDelayMs: 0, absentAfterMs: 5000, onChange: () => {} },
+    );
+    let seen: RoomView | null = null;
+    const latest = () => seen as RoomView | null;
+    room.connect('anna', (message) => {
+      if (message.type === 'room') seen = message.room;
+    });
+    const benDisconnects = room.connect('ben', () => {});
+    room.handle('anna', 1, { type: 'nextRound', round: 1 });
+
+    benDisconnects?.();
+    mock.timers.tick(4000);
+    const benDisconnectsAgain = room.connect('ben', () => {});
+    mock.timers.tick(4000);
+    benDisconnectsAgain?.();
+    mock.timers.tick(4000);
+    assert.equal(latest()?.seats[second]?.connected, true);
+    assert.equal(latest()?.game?.round, 1);
+
+    mock.timers.tick(1000);
+    assert.equal(latest()?.seats[second]?.connected, false);
+    assert.equal(latest()?.game?.round, 2);
+
+    // Neither does somebody who has just taken a seat.
+    room.handle('ben', 1, { type: 'leave' });
+    room.join('Cleo', 'cleo');
+    assert.equal(latest()?.seats[second]?.connected, true);
+    mock.timers.tick(5000);
+    assert.equal(latest()?.seats[second]?.connected, false);
+    room.close();
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('moves against the rules, or on a pile that has changed, are answered with the reason', async () => {
@@ -206,7 +333,7 @@ test('moves against the rules, or on a pile that has changed, are answered with 
   await anna.when(({ room }) => room?.game != null);
   anna.play({ type: 'take' });
   await waitFor(() => anna.refusals.length > 0);
-  anna.send({ type: 'play', move: 7, action: { type: 'ready' } });
+  anna.send({ type: 'play', round: 1, move: 7, action: { type: 'ready' } });
   await waitFor(() => anna.refusals.length > 1);
   assert.deepEqual(anna.refusals, ['stillSwapping', 'tooLate']);
 });
@@ -233,7 +360,7 @@ test('bots leave people the time to complete four of a kind', () => {
     ];
     const room = new Room(
       { ...newRoomState('BBBBB', game.options), seats, game },
-      { botDelayMs: 1000, onChange: () => {}, onEmpty: () => {} },
+      { botDelayMs: 1000, absentAfterMs: 0, onChange: () => {} },
     );
     let seen: RoomView | null = null;
     const latest = () => (seen as RoomView | null)?.game;
@@ -242,7 +369,7 @@ test('bots leave people the time to complete four of a kind', () => {
     });
     mock.timers.tick(1500);
     assert.equal(latest()?.move, 0);
-    room.handle('anna', { type: 'play', move: 0, action: playing('9c 9h') });
+    room.handle('anna', 1, { type: 'play', round: 1, move: 0, action: playing('9c 9h') });
     assert.equal(latest()?.status.phase, 'burn');
     mock.timers.tick(1500);
     assert.deepEqual(latest()?.status, { phase: 'play', turn: 0 });
@@ -276,10 +403,55 @@ test('the page answers at the root and at every table, and files stay files', as
   assert.equal((await fetch(`${address}/api/nothing`)).status, 404);
 });
 
-test('the table closes when the last person leaves', async () => {
-  const { code, clients } = await open({}, 'Anna');
-  clients[first]?.send({ type: 'leave' });
-  await waitFor(async () => (await fetch(`${address}/api/rooms/${code}`)).status === 404);
+test('whoever leaves comes back to their own cards, even if nobody else was there', async () => {
+  const { code, tokens, clients } = await open({ players: 3 }, 'Anna');
+  const [anna] = clients;
+  assert.ok(anna);
+  anna.send({ type: 'start' });
+  await anna.when((client) => client.isAwaited);
+  const before = anna.room?.game;
+  const closed = new Promise<number>((resolve) => anna.socket.once('close', resolve));
+  anna.send({ type: 'leave' });
+  assert.equal(await closed, CLOSE_UNKNOWN);
+
+  await app.close();
+  await start();
+  const token = tokens[first] ?? '';
+  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Anna', token })).status, 204);
+  const back = new Client(code, token);
+  await back.when(({ room }) => room !== null);
+  assert.equal(back.room?.seat, first);
+  assert.deepEqual(back.room?.game, before);
+});
+
+test('a seat somebody left is given away last, and their late wishes no longer count', () => {
+  const game = table({ players: ['4c', '5c', '6c'], status: { phase: 'swap', ready: [] } });
+  const state = {
+    ...newRoomState('BBBBB', { ...game.options, players: 3 as const }),
+    seats: [
+      { kind: 'human' as const, name: 'Anna', token: 'anna', standIn: false },
+      { kind: 'bot' as const, name: 'Erna' },
+      { kind: 'bot' as const, name: 'Kurt' },
+    ],
+    game,
+  };
+  const room = new Room(state, { botDelayMs: 0, absentAfterMs: 0, onChange: () => {} });
+  const names = () => state.seats.map(({ name }) => name);
+
+  room.handle('anna', 1, { type: 'leave' });
+  room.join('Ben', 'ben');
+  assert.deepEqual(names(), ['Anna', 'Ben', 'Kurt']);
+  room.join('Anna', 'anna');
+  room.handle('anna', 1, { type: 'leave' });
+  assert.equal(room.knows('anna'), true);
+
+  // With no other seat left, a newcomer does get it.
+  room.join('Cleo', 'cleo');
+  room.handle('anna', 2, { type: 'leave' });
+  room.join('Dora', 'dora');
+  assert.deepEqual(names(), ['Dora', 'Ben', 'Cleo']);
+  assert.throws(() => room.join('Anna', 'anna'), { fault: 'roomFull' });
+  room.close();
 });
 
 async function waitFor(condition: () => boolean | Promise<boolean>): Promise<void> {

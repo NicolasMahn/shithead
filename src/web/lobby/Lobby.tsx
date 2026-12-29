@@ -1,6 +1,7 @@
 import { Share2 } from 'lucide-react';
 import { useState } from 'react';
-import type { ClientMessage, RoomView } from '../../shared/protocol';
+import type { RoomView, Wish } from '../../shared/protocol';
+import { StatusLine } from '../ui/BadConnection';
 import { BotLevelPicker } from '../ui/BotLevelPicker';
 import { Button } from '../ui/Button';
 import styles from './lobby.module.css';
@@ -9,11 +10,11 @@ import { rulesSummary } from './optionTexts';
 interface Props {
   room: RoomView;
   isWaiting: boolean;
-  send: (message: ClientMessage) => void;
-  onLeave: () => void;
+  isStruggling: boolean;
+  send: (wish: Wish) => void;
 }
 
-export function Lobby({ room, isWaiting, send, onLeave }: Props) {
+export function Lobby({ room, isWaiting, isStruggling, send }: Props) {
   const [hasCopied, setCopied] = useState(false);
   const empty = room.seats.filter((seat) => !seat).length;
 
@@ -50,6 +51,7 @@ export function Lobby({ room, isWaiting, send, onLeave }: Props) {
               <button
                 type="button"
                 className={styles.free}
+                disabled={isWaiting}
                 onClick={() => send({ type: 'sit', seat })}
               >
                 Hier sitzen
@@ -61,15 +63,23 @@ export function Lobby({ room, isWaiting, send, onLeave }: Props) {
       {empty > 0 && (
         <BotLevelPicker
           level={room.botLevel}
+          isDisabled={isWaiting}
           onChange={(level) => send({ type: 'botLevel', level })}
         />
       )}
-      <p className={styles.note}>{rulesSummary(room.options)}</p>
+      <StatusLine className={styles.note} isStruggling={isStruggling}>
+        <p>{rulesSummary(room.options)}</p>
+      </StatusLine>
 
       <Button tone="primary" disabled={isWaiting} onClick={() => send({ type: 'start' })}>
         {empty === 0 ? 'Karten geben' : `Mit ${empty} ${empty === 1 ? 'Bot' : 'Bots'} starten`}
       </Button>
-      <button type="button" className={styles.back} disabled={isWaiting} onClick={onLeave}>
+      <button
+        type="button"
+        className={styles.back}
+        disabled={isWaiting}
+        onClick={() => send({ type: 'leave' })}
+      >
         Tisch verlassen
       </button>
     </main>

@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { TableOptions } from '../game/options';
-import { newRoomState, Room, type RoomState } from './room';
+import { newRoomState, Room, type RoomOptions, type RoomState } from './room';
 import type { RoomStore } from './store';
 
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -8,15 +8,17 @@ const CODE_LENGTH = 5;
 const MAX_ROOMS = 1000;
 const KEEP_IDLE_MS = 14 * 24 * 60 * 60 * 1000;
 
+export type Pace = Pick<RoomOptions, 'botDelayMs' | 'absentAfterMs'>;
+
 /** All open tables. */
 export class Rooms {
   readonly #rooms = new Map<string, Room>();
   readonly #store: RoomStore;
-  readonly #botDelayMs: number;
+  readonly #pace: Pace;
 
-  constructor(store: RoomStore, botDelayMs: number) {
+  constructor(store: RoomStore, pace: Pace) {
     this.#store = store;
-    this.#botDelayMs = botDelayMs;
+    this.#pace = pace;
     for (const state of store.loadAll()) this.#open(state);
     this.removeIdle();
   }
@@ -46,9 +48,8 @@ export class Rooms {
 
   #open(state: RoomState): Room {
     const room = new Room(state, {
-      botDelayMs: this.#botDelayMs,
+      ...this.#pace,
       onChange: (changed) => this.#store.save(changed),
-      onEmpty: (code) => this.#remove(code),
     });
     this.#rooms.set(state.code, room);
     return room;

@@ -14,9 +14,10 @@ import { RuleChoices } from './RuleChoices';
 
 interface Props {
   onSeated: (code: string, token: string, name: string) => void;
+  onVisit: (code: string) => void;
 }
 
-export function Home({ onSeated }: Props) {
+export function Home({ onSeated, onVisit }: Props) {
   const [name, setName] = useState(rememberedName);
   const [options, setOptions] = useState(rememberedOptions);
   const [isChoosing, setChoosing] = useState(false);
@@ -84,7 +85,7 @@ export function Home({ onSeated }: Props) {
         className={styles.join}
         onSubmit={(event) => {
           event.preventDefault();
-          window.location.assign(`/${code}`);
+          onVisit(code);
         }}
       >
         <input
@@ -104,9 +105,9 @@ export function Home({ onSeated }: Props) {
       </form>
 
       {last && (
-        <a className={styles.back} href={`/${last}`}>
+        <button type="button" className={styles.back} onClick={() => onVisit(last)}>
           Zurück an Tisch {last}
-        </a>
+        </button>
       )}
 
       {isChoosing && (

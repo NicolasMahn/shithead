@@ -5,24 +5,37 @@ import type { Action, PlayerView } from '../game/types';
 
 export const ROOM_CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{5}$/;
 
+/** What a player can ask of the table. */
+export type Wish =
+  | { type: 'sit'; seat: Seat }
+  | { type: 'start' }
+  /** The round and move the player was looking at. Whoever is too late does not play on a new pile. */
+  | { type: 'play'; round: number; move: number; action: Action }
+  /** Go on after this round. */
+  | { type: 'nextRound'; round: number }
+  | { type: 'botLevel'; level: BotLevel }
+  | { type: 'standIn'; seat: Seat }
+  /** The player is unknown afterwards, so this ends the connection. */
+  | { type: 'leave' };
+
 /** A connection says `hello` first. Everything after that comes from the player it named. */
 export type ClientMessage =
   | { type: 'hello'; token: string }
-  | { type: 'sit'; seat: Seat }
-  | { type: 'start' }
-  /** `move` is the one the player was looking at. Whoever is too late does not play on a new pile. */
-  | { type: 'play'; move: number; action: Action }
-  /** Go on after a round. */
-  | { type: 'nextRound' }
-  | { type: 'botLevel'; level: BotLevel }
-  | { type: 'standIn'; seat: Seat }
-  | { type: 'leave' };
+  /**
+   * Later wishes of a player have higher numbers. A bad connection may deliver one twice, or only
+   * after the next one, so the server deals with each number once and in order.
+   */
+  | { type: 'wish'; number: number; wish: Wish }
+  /** Asks for a `pong`. Pages cannot see the pings that browsers answer on their own. */
+  | { type: 'ping' };
 
 export type RoomFault =
   'roomFull' | 'seatTaken' | 'gameRunning' | 'gameNotRunning' | 'playerIsHere';
 
 export type ServerMessage =
-  { type: 'room'; room: RoomView } | { type: 'refused'; reason: Fault | RoomFault };
+  | { type: 'room'; room: RoomView }
+  | { type: 'refused'; reason: Fault | RoomFault }
+  | { type: 'pong' };
 
 export interface SeatView {
   name: string;
@@ -42,6 +55,8 @@ export interface RoomView {
   botLevel: BotLevel;
   /** Players who want to go on after a round. */
   ready: Seat[];
+  /** The number of the player's last wish that the server has dealt with. */
+  heard: number;
 }
 
 /** What somebody with the link sees before they join. */

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RoomInvitation } from '../../shared/protocol';
 import { invitationTo, joinTable } from '../api';
-import { rememberedName } from '../memory';
+import { forgetSeat, rememberedName, rememberedToken, rememberSeat } from '../memory';
+import { BadConnection, StatusLine } from '../ui/BadConnection';
 import { Button } from '../ui/Button';
 import { CardFan } from './CardFan';
 import styles from './lobby.module.css';
@@ -9,7 +10,7 @@ import { rulesSummary } from './optionTexts';
 
 interface Props {
   code: string;
-  onSeated: (token: string, name: string) => void;
+  onSeated: (token: string) => void;
   onHome: () => void;
 }
 
@@ -17,25 +18,37 @@ export function Join({ code, onSeated, onHome }: Props) {
   const [name, setName] = useState(rememberedName);
   const [invitation, setInvitation] = useState<RoomInvitation | 'loading' | 'missing'>('loading');
   const [isBusy, setBusy] = useState(false);
+  /** Ends when the player goes elsewhere, so that nobody sits down at a table they left. */
+  const visit = useRef<AbortController>(null);
 
   useEffect(() => {
-    let isCurrent = true;
-    void invitationTo(code).then((found) => {
-      if (isCurrent) setInvitation(found ?? 'missing');
+    const { signal } = (visit.current = new AbortController());
+    void invitationTo(code, signal).then((found) => {
+      if (signal.aborted) return;
+      if (!found) forgetSeat(code);
+      setInvitation(found ?? 'missing');
     });
-    return () => {
-      isCurrent = false;
-    };
+    return () => visit.current?.abort();
   }, [code]);
 
-  if (invitation === 'loading') return null;
+  if (invitation === 'loading') return <BadConnection />;
 
   const join = async () => {
+    const signal = visit.current?.signal;
+    if (!signal) return;
     setBusy(true);
-    const seat = await joinTable(code, name.trim());
-    if (seat) return onSeated(seat.token, name.trim());
+    // One token per table, kept before asking. However often somebody asks, also after loading the
+    // page again, they get the same seat.
+    const token = rememberedToken(code) ?? crypto.randomUUID();
+    rememberSeat(code, token, name.trim());
+    const isSeated = await joinTable(code, name.trim(), token, signal);
+    if (signal.aborted) return;
+    if (isSeated) return onSeated(token);
+    forgetSeat(code);
+    const found = await invitationTo(code, signal);
+    if (signal.aborted) return;
+    setInvitation(found ?? 'missing');
     setBusy(false);
-    setInvitation((await invitationTo(code)) ?? 'missing');
   };
 
   if (invitation === 'missing' || !invitation.canJoin) {
@@ -60,7 +73,9 @@ export function Join({ code, onSeated, onHome }: Props) {
           ? `${new Intl.ListFormat('de').format(invitation.names)} ${invitation.names.length > 1 ? 'warten' : 'wartet'} auf dich.`
           : 'An diesem Tisch ist noch Platz.'}
       </p>
-      <p className={styles.note}>{rulesSummary(invitation.options)}</p>
+      <StatusLine className={styles.note} isStruggling={isBusy}>
+        <p>{rulesSummary(invitation.options)}</p>
+      </StatusLine>
       <form
         className={styles.form}
         onSubmit={(event) => {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Seat } from '../../game/options';
 import type { PlayerView } from '../../game/types';
-import type { ClientMessage, RoomView } from '../../shared/protocol';
+import type { RoomView, Wish } from '../../shared/protocol';
+import { BadConnection } from '../ui/BadConnection';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
 import { listNames, nameOf } from './presentation';
@@ -14,14 +15,14 @@ interface Props {
   game: PlayerView;
   shithead: Seat;
   isWaiting: boolean;
-  send: (message: ClientMessage) => void;
-  onLeave: () => void;
+  send: (wish: Wish) => void;
+  isStruggling: boolean;
 }
 
 /** The result covers the pile. Everybody wants to see the card that ended the round first. */
 const LAST_LOOK_MS = 2000;
 
-export function RoundOver({ room, game, shithead, isWaiting, send, onLeave }: Props) {
+export function RoundOver({ room, game, shithead, isWaiting, isStruggling, send }: Props) {
   const [isShown, setIsShown] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setIsShown(true), LAST_LOOK_MS);
@@ -36,6 +37,7 @@ export function RoundOver({ room, game, shithead, isWaiting, send, onLeave }: Pr
   return (
     <Sheet label="Ergebnis der Runde">
       <div className={styles.result}>
+        {isStruggling && <BadConnection />}
         <span className={styles.trophy}>
           <Turd size={92} />
         </span>
@@ -48,11 +50,11 @@ export function RoundOver({ room, game, shithead, isWaiting, send, onLeave }: Pr
         <Button
           tone="primary"
           disabled={isReady || isWaiting}
-          onClick={() => send({ type: 'nextRound' })}
+          onClick={() => send({ type: 'nextRound', round: game.round })}
         >
           {isReady && missing.length > 0 ? `Warten auf ${listNames(missing)} …` : 'Noch eine Runde'}
         </Button>
-        <Button disabled={isWaiting} onClick={onLeave}>
+        <Button disabled={isWaiting} onClick={() => send({ type: 'leave' })}>
           Tisch verlassen
         </Button>
       </div>

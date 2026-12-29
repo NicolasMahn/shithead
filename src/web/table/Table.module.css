@@ -118,6 +118,8 @@
 
   .hint {
     grid-column: 3;
+    /* Many texts need two lines here, and the table must not move for them. */
+    min-height: 2lh;
     font-size: 13px;
   }
 

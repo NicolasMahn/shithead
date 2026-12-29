@@ -13,6 +13,9 @@ export const TABLES = {
   turn: 'CCCC',
   turnAgain: 'LLLL',
   reconnect: 'MMMM',
+  lostMove: 'QQQQ',
+  lostAnswer: 'XXXX',
+  lostLeave: 'SSSS',
   bomb: 'RRRR',
   together: 'PPPP',
   stuck: 'DDDD',
@@ -44,6 +47,9 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   turn,
   turnAgain: turn,
   reconnect: turn,
+  lostMove: turn,
+  lostAnswer: turn,
+  lostLeave: turn,
   bomb: () =>
     table({
       players: ['5c 5d 5h 5s 9c|10d Qh|6c 6d 6h', '8c 8h Jh|2s Ah|7c 7d 7h'],

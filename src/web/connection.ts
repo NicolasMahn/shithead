@@ -3,37 +3,46 @@ import {
   type ClientMessage,
   type RoomView,
   type ServerMessage,
+  type Wish,
 } from '../shared/protocol';
 
 export interface ConnectionState {
-  status: 'connecting' | 'open' | 'lost' | 'unknown';
+  status: 'connecting' | 'open' | 'unknown';
   room: RoomView | null;
-  /** The server's answer to the last move, if it refused it. */
+  /** The server's answer to the last wish, if it refused it. */
   refusal: Extract<ServerMessage, { type: 'refused' }>['reason'] | null;
-  /** A move is on its way. */
-  isWaiting: boolean;
+  /** What the player asked for, until the server has dealt with it. */
+  wish: Wish | null;
 }
 
 /** Runs the screen update for a new table state. The table uses it to animate the cards. */
 export type Present = (before: RoomView | null, after: RoomView, update: () => void) => void;
 
 const RETRY_MS = [300, 1000, 2000, 4000];
+/** Connecting takes several trips to the server and back, which is slow on a bad network. */
+const CONNECT_MS = 10_000;
+/** A dead connection looks just like a quiet one. So a quiet one is asked whether it still lives. */
+const QUIET_MS = 5000;
+const ANSWER_MS = 5000;
 
-/** Keeps one seat connected to the server and reconnects on its own. */
+/** The server did not understand the last message, and would not do so later. */
+const CLOSE_NONSENSE = 1008;
+
+/**
+ * Keeps one seat connected to the server and reconnects on its own. A wish survives that: it is
+ * sent again until the server has heard it.
+ */
 export class RoomConnection {
   readonly #url: string;
   readonly #token: string;
   readonly #present: Present;
   readonly #listeners = new Set<() => void>();
-  #state: ConnectionState = {
-    status: 'connecting',
-    room: null,
-    refusal: null,
-    isWaiting: false,
-  };
+  #state: ConnectionState = { status: 'connecting', room: null, refusal: null, wish: null };
+  /** Of the last wish. */
+  #number = 0;
   #socket: WebSocket | null = null;
   #retries = 0;
-  #retryTimer: number | undefined;
+  #timer: number | undefined;
 
   constructor(code: string, token: string, present: Present) {
     const { protocol, host } = window.location;
@@ -54,10 +63,13 @@ export class RoomConnection {
 
   readonly current = (): ConnectionState => this.#state;
 
-  readonly send = (message: ClientMessage): void => {
-    if (this.#socket?.readyState !== WebSocket.OPEN) return;
-    this.#socket.send(JSON.stringify(message));
-    if (message.type === 'play') this.#update({ isWaiting: true, refusal: null });
+  /** One wish at a time. Without a connection it waits for the next one. */
+  readonly send = (wish: Wish): void => {
+    if (this.#state.wish) return;
+    // The time, so that a page that was loaded again never repeats a number that is still on its way.
+    this.#number = Math.max(this.#number + 1, Date.now());
+    this.#update({ wish, refusal: null });
+    if (this.#state.status === 'open') this.#ask(wish);
   };
 
   #open(): void {
@@ -69,7 +81,7 @@ export class RoomConnection {
   #close(): void {
     document.removeEventListener('visibilitychange', this.#onVisible);
     window.removeEventListener('online', this.#reconnect);
-    window.clearTimeout(this.#retryTimer);
+    window.clearTimeout(this.#timer);
     this.#drop();
   }
 
@@ -80,9 +92,7 @@ export class RoomConnection {
 
   readonly #reconnect = () => {
     if (this.#state.status === 'unknown') return;
-    window.clearTimeout(this.#retryTimer);
     this.#drop();
-    this.#update({ status: 'connecting', isWaiting: false });
     this.#connect();
   };
 
@@ -95,29 +105,62 @@ export class RoomConnection {
   #connect(): void {
     const socket = new WebSocket(this.#url);
     this.#socket = socket;
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', token: this.#token }));
+    this.#update({ status: 'connecting' });
+    this.#next(CONNECT_MS, this.#reconnect);
+    socket.onopen = () => {
+      if (this.#socket === socket) this.#transmit({ type: 'hello', token: this.#token });
+    };
     socket.onmessage = ({ data }: MessageEvent<string>) => {
       if (this.#socket === socket) this.#receive(JSON.parse(data) as ServerMessage);
     };
     socket.onclose = ({ code }) => {
       if (this.#socket !== socket) return;
       this.#socket = null;
-      if (code === CLOSE_UNKNOWN) return this.#update({ status: 'unknown', isWaiting: false });
-      this.#update({ status: 'lost', isWaiting: false });
-      const delay = RETRY_MS[Math.min(this.#retries++, RETRY_MS.length - 1)];
-      this.#retryTimer = window.setTimeout(() => this.#connect(), delay);
+      if (code === CLOSE_UNKNOWN) {
+        window.clearTimeout(this.#timer);
+        return this.#update({ status: 'unknown' });
+      }
+      if (code === CLOSE_NONSENSE) this.#update({ wish: null });
+      this.#update({ status: 'connecting' });
+      const delay = RETRY_MS[Math.min(this.#retries++, RETRY_MS.length - 1)] ?? 0;
+      this.#next(delay, () => this.#connect());
     };
+  }
+
+  #ask(wish: Wish): void {
+    this.#transmit({ type: 'wish', number: this.#number, wish });
+  }
+
+  #transmit(message: ClientMessage): void {
+    this.#socket?.send(JSON.stringify(message));
+    this.#next(ANSWER_MS, this.#reconnect);
   }
 
   #receive(message: ServerMessage): void {
     this.#retries = 0;
-    if (message.type === 'refused') {
-      this.#update({ refusal: message.reason, isWaiting: false });
-      return;
+    this.#next(QUIET_MS, () => this.#transmit({ type: 'ping' }));
+    switch (message.type) {
+      case 'pong':
+        return;
+      case 'refused':
+        return this.#update({ refusal: message.reason, wish: null });
+      case 'room':
+        return this.#show(message.room);
     }
-    this.#present(this.#state.room, message.room, () =>
-      this.#update({ status: 'open', room: message.room, refusal: null, isWaiting: false }),
-    );
+  }
+
+  #show(room: RoomView): void {
+    const { room: before, status } = this.#state;
+    const wish = room.heard < this.#number ? this.#state.wish : null;
+    this.#number = Math.max(this.#number, room.heard);
+    if (wish && status !== 'open') this.#ask(wish);
+    this.#present(before, room, () => this.#update({ status: 'open', room, refusal: null, wish }));
+  }
+
+  /** What to do if nothing happens until then. There is only ever one such thing. */
+  #next(delay: number, act: () => void): void {
+    window.clearTimeout(this.#timer);
+    this.#timer = window.setTimeout(act, delay);
   }
 
   #update(change: Partial<ConnectionState>): void {
