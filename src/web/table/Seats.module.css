@@ -7,8 +7,10 @@
 
 /* A flex item that measures itself, so three cards always fit side by side. */
 .seat {
-  position: relative;
+  display: flex;
   flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
   min-width: 0;
   max-width: 124px;
   container-type: inline-size;
@@ -22,6 +24,11 @@
 .seat > :nth-child(2) {
   position: relative;
   justify-content: center;
+}
+
+.held,
+.shown {
+  order: -2;
 }
 
 .held {
@@ -42,6 +49,26 @@
   left: calc(50% - var(--card) / 2);
   transform: rotate(var(--angle));
   transform-origin: 50% 215%;
+}
+
+.shown {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 47px;
+  padding-bottom: calc(var(--card) * 0.62 + 8px);
+}
+
+.seat > .shown,
+.seat > .shown ~ .reaction {
+  --card: min(24px, calc((100cqw - 4px) / 3));
+}
+
+.strip {
+  height: calc(var(--card) * 1.42);
+  margin-bottom: calc(var(--card) * -0.62);
 }
 
 .count {
@@ -107,20 +134,33 @@
 }
 
 .seat[data-active='true'] .held,
-.seat[data-active='true'] .reaction {
+.seat[data-active='true'] .held ~ .reaction {
   transform: translateY(-3px);
 }
 
-/* Over the backs of the hand, down to the number. Everything else here matters for the next move. */
+/*
+ * Takes no room between the hand and the cards on the table, and reaches up over the backs from the
+ * number on. Everything else here matters for the next move.
+ */
 .reaction {
-  position: absolute;
   --bubble: 26px;
+  --lift: 28px;
+  position: relative;
   z-index: 2;
-  top: -7px;
-  left: 50%;
-  translate: -50%;
+  order: -1;
+  display: grid;
+  align-content: end;
+  height: 0;
+  margin-bottom: var(--lift);
+  margin-top: calc(var(--lift) * -1);
   pointer-events: none;
   transition: transform 0.2s;
+}
+
+/* An open hand has no backs, but the last row of its cards is empty below the rank. */
+.shown ~ .reaction {
+  --bubble: calc(var(--card) * 0.67 + 7px);
+  --lift: 0px;
 }
 
 /* Whoever is out still has something to say. */
@@ -152,8 +192,18 @@
     height: 61px;
   }
 
-  .reaction {
+  .shown {
+    min-height: 61px;
+  }
+
+  .seat > .shown,
+  .seat > .shown ~ .reaction {
+    --card: 30px;
+  }
+
+  .held ~ .reaction {
     --bubble: 32px;
+    --lift: 36px;
   }
 
   .count {

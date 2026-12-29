@@ -3,11 +3,13 @@ import styles from './sheets.module.css';
 
 /** The rules of this table. What it left out is not mentioned. */
 export function Rules({ options }: { options: TableOptions }) {
-  const { invisibleThree, lowerSeven, skippingEight, turningJack, throwingIn } = options;
+  const { invisibleThree, lowerSeven, skippingEight, turningJack, throwingIn, openToWatchers } =
+    options;
   return (
     <div className={styles.rules}>
       <p>
         Werde alle Karten los. Wer am Ende als Einziger noch welche hat, ist der <b>Shithead</b>.
+        {openToWatchers && ' Wer raus ist, sieht beim Zuschauen alle Karten.'}
       </p>
       <h2>Vor dem Spiel</h2>
       <p>
@@ -40,7 +42,11 @@ export function Rules({ options }: { options: TableOptions }) {
         {skippingEight && (
           <>
             <dt>8</dt>
-            <dd>Der Nächste setzt aus, bei zwei Achten die nächsten zwei.</dd>
+            <dd>
+              Der Nächste setzt aus, bei zwei Achten die nächsten zwei.
+              {invisibleThree &&
+                ' Wer eine 3 darauf legt, lässt wieder den Nächsten aussetzen, bei zwei Dreien die nächsten zwei.'}
+            </dd>
           </>
         )}
         <dt>10</dt>
@@ -52,18 +58,20 @@ export function Rules({ options }: { options: TableOptions }) {
           </>
         )}
       </dl>
-      <h2>Vier gleiche</h2>
+      <h2>Bomben</h2>
       <p>
-        Liegen oben vier gleiche Karten, verbrennt der Stapel, und wer die letzte gelegt hat, ist
-        noch mal dran.
-        {throwingIn &&
-          ' Wer die vier vollmachen kann, darf das jederzeit tun, auch wenn er nicht dran ist.'}
+        Vier gleiche Karten sind eine Bombe. Der Stapel verbrennt, und wer die letzte gelegt hat,
+        ist noch mal dran. Vier auf einmal passen auf alles. Gleiche Karten oben auf dem Stapel
+        zählen mit. Für eine Bombe darfst du auch deine offenen Karten nutzen, selbst wenn du noch
+        Karten auf der Hand hast.
+        {throwingIn && ' Eine Bombe darfst du jederzeit werfen, auch wenn du nicht dran bist.'}
       </p>
       <h2>Das Ende</h2>
       <p>
         Sind Hand und Nachziehstapel leer, spielst du deine offenen Karten, danach die verdeckten,
-        eine nach der anderen und ohne sie vorher anzusehen. Dauert eine Runde sehr lange, verbrennt
-        der Stapel, statt dass ihn jemand nehmen muss.
+        eine nach der anderen und ohne sie vorher anzusehen. Hast du offen die gleiche Karte wie
+        zuletzt auf der Hand, darfst du beide zusammen legen. Dauert eine Runde sehr lange,
+        verbrennt der Stapel, statt dass ihn jemand nehmen muss.
       </p>
     </div>
   );

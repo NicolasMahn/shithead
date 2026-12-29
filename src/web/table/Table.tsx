@@ -1,7 +1,7 @@
 import { BookOpen, LogOut, Menu, MoveLeft, MoveRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Card } from '../../game/cards';
-import { cardsToThrowIn, choicesOf, faultOf, fits, openCardsOf, sourceOf } from '../../game/rules';
+import { faultOf, isBomb, openCardsOf, playableCards, sourceOf } from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
 import type { Reaction, RoomView, ServerMessage, Wish } from '../../shared/protocol';
 import type { Reactions } from '../connection';
@@ -63,6 +63,7 @@ export function Table({
   const raised = wish?.type === 'play' ? cardsIn(wish.action) : chosen;
 
   const { status, seat, hand, options, pile, move } = game;
+  const open = openCardsOf(game);
   const isSwapping = status.phase === 'swap' && !status.ready.includes(seat);
   const isTurn = status.phase === 'play' && status.turn === seat;
   const isDue = isSwapping || isTurn;
@@ -84,7 +85,7 @@ export function Table({
     setAskedAt(null);
   };
 
-  const selected = [...hand, ...openCardsOf(game)].filter(({ id }) => raised.has(id));
+  const selected = [...hand, ...open].filter(({ id }) => raised.has(id));
   const chooseToPlay = (card: Card) => {
     const after = new Set(chosen);
     if (after.delete(card.id)) return setChosen(after);
@@ -113,11 +114,12 @@ export function Table({
   const fault = selected.length > 0 && !isSwapping ? faultOf(game, play) : null;
   const canPlay = selected.length > 0 && fault === null && !isSwapping && !isWaiting;
 
-  const throwable = cardsToThrowIn(game);
-  const playable = isTurn
-    ? choicesOf(game).filter(({ rank }) => fits(rank, pile, options))
-    : throwable;
-  const fitting = isTurn || throwable.length > 0 ? new Set(playable.map(({ id }) => id)) : null;
+  const playable = playableCards(game);
+  const canThrowIn = !isTurn && playable.length > 0;
+  const selectableOpen =
+    isSwapping || source === 'open' ? open : open.filter((card) => playable.includes(card));
+  const canChooseOpen = selectableOpen.length > 0;
+  const fitting = isTurn || canThrowIn ? new Set(playable.map(({ id }) => id)) : null;
 
   const canTake = isTurn && pile.length > 0 && !isWaiting;
   const isStuck = canTake && source !== 'blind' && playable.length === 0;
@@ -151,8 +153,9 @@ export function Table({
             <OwnTableCards
               table={own}
               selected={raised}
-              fitting={source === 'open' ? fitting : null}
-              onOpen={isSwapping || source === 'open' ? choose : null}
+              fitting={canChooseOpen ? fitting : null}
+              selectable={selectableOpen}
+              onOpen={choose}
               onBlind={
                 isTurn && source === 'blind' && !isWaiting
                   ? (index) => act({ type: 'reveal', index })
@@ -215,7 +218,7 @@ export function Table({
                 disabled={!canPlay}
                 onClick={() => act(play)}
               >
-                {throwable.length > 0 ? 'Reinwerfen' : 'Legen'}
+                {isBomb(selected) ? 'Bombe werfen' : canThrowIn ? 'Reinwerfen' : 'Legen'}
               </Button>
               <Button tone={isStuck ? 'primary' : 'plain'} disabled={!canTake} onClick={take}>
                 {isAsking ? 'Ja, nehmen' : 'Stapel nehmen'}

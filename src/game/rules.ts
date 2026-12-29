@@ -17,10 +17,11 @@ export type Fault =
   | 'tooLow'
   | 'tooHigh'
   | 'fourNeeded'
+  | 'bombNeeded'
   | 'nothingToTake'
   | 'tooLate';
 
-/** So many of the same rank on top of the pile burn it. */
+/** So many of the same rank are a bomb: they burn the pile. */
 export const FOUR = 4;
 
 /** Goes on every other card. */
@@ -51,8 +52,15 @@ export function isBurning(pile: readonly Card[]): boolean {
   return pile.at(-1)?.rank === '10' || runOf(pile) >= FOUR;
 }
 
-function completesFour(pile: readonly Card[], cards: readonly Card[]): boolean {
-  return pile.at(-1)?.rank === cards[0]?.rank && runOf(pile) + cards.length >= FOUR;
+/** Whether these cards, all of one rank, are a bomb on their own. That goes on everything. */
+export function isBomb(cards: readonly Card[]): boolean {
+  return cards.length >= FOUR;
+}
+
+/** All the chosen cards have one rank. Only matching cards at the very top count towards four. */
+function makesBomb(pile: readonly Card[], cards: readonly Card[]): boolean {
+  const onTop = pile.at(-1)?.rank === cards[0]?.rank ? runOf(pile) : 0;
+  return onTop + cards.length >= FOUR;
 }
 
 /** Null once somebody has no cards left. */
@@ -69,17 +77,44 @@ export function openCardsOf({ tables, seat }: PlayerView): Card[] {
   return tables[seat]?.open.filter((card) => card !== null) ?? [];
 }
 
-/** The cards that a player can choose from now. Those face down cannot be chosen by what they are. */
-export function choicesOf(view: PlayerView): Card[] {
-  return sourceOf(view) === 'open' ? openCardsOf(view) : view.hand;
+/** Apart from bombs, open cards have to wait until the hand and stock run out. */
+function canFinishHand({ hand, stock }: PlayerView, cards: readonly Card[]): boolean {
+  return hand.length === 0 || (stock === 0 && hand.every((card) => cards.includes(card)));
 }
 
-/** The cards that complete four of a kind on the pile although it is somebody else's turn. */
-export function cardsToThrowIn(view: PlayerView): Card[] {
+/** An open card may be part of a bomb even with other cards still in hand. */
+export function choicesOf(view: PlayerView): Card[] {
+  const { hand, pile } = view;
+  const open = openCardsOf(view);
+  if (!hand.length) return open;
+  const all = [...hand, ...open];
+  const available = open.filter(({ rank }) => {
+    const same = ofRank(all, rank);
+    return canFinishHand(view, same) || makesBomb(pile, same);
+  });
+  return [...hand, ...available];
+}
+
+function ofRank(cards: readonly Card[], rank: Rank): Card[] {
+  return cards.filter((card) => card.rank === rank);
+}
+
+/** The sets of equal cards that burn the pile although it is somebody else's turn. */
+export function throwInsOf(view: PlayerView): Card[][] {
   const { options, pile, seat, status } = view;
   if (!options.throwingIn || status.phase !== 'play' || status.turn === seat) return [];
-  const matching = choicesOf(view).filter(({ rank }) => rank === pile.at(-1)?.rank);
-  return matching.length > 0 && completesFour(pile, matching) ? matching : [];
+  const choices = [...view.hand, ...openCardsOf(view)];
+  return [...new Set(choices.map(({ rank }) => rank))]
+    .map((rank) => ofRank(choices, rank))
+    .filter((cards) => makesBomb(pile, cards));
+}
+
+/** The cards that can be part of a move now. Some of them only together. */
+export function playableCards(view: PlayerView): Card[] {
+  const { options, pile } = view;
+  if (!isOnTurn(view)) return throwInsOf(view).flat();
+  const choices = choicesOf(view);
+  return choices.filter(({ rank }) => fits(rank, pile, options) || isBomb(ofRank(choices, rank)));
 }
 
 export function faultOf(view: PlayerView, action: Action): Fault | null {
@@ -126,18 +161,30 @@ function playFault(view: PlayerView, ids: readonly number[]): Fault | null {
   const { hand, pile, options } = view;
   const phase = phaseFault(view);
   if (phase) return phase;
-  const cards = [...hand, ...openCardsOf(view)].filter(({ id }) => ids.includes(id));
+  const own = [...hand, ...openCardsOf(view)];
+  const cards = own.filter(({ id }) => ids.includes(id));
   const [first] = cards;
   if (!first) return ids.length > 0 ? 'cardIsGone' : 'nothingChosen';
   if (cards.length !== ids.length) return 'cardIsGone';
-  const choices = choicesOf(view);
-  if (!cards.every((card) => choices.includes(card))) return 'handFirst';
   if (cards.some(({ rank }) => rank !== first.rank)) return 'cardsDiffer';
 
-  if (!isOnTurn(view)) {
-    if (!options.throwingIn || pile.at(-1)?.rank !== first.rank) return 'notYourTurn';
-    return completesFour(pile, cards) ? null : 'fourNeeded';
+  const onTurn = isOnTurn(view);
+  if (!onTurn && !options.throwingIn) return 'notYourTurn';
+  if (makesBomb(pile, cards)) return null;
+
+  const same = ofRank(own, first.rank);
+  if (!onTurn) {
+    if (pile.at(-1)?.rank === first.rank) return 'fourNeeded';
+    return isBomb(same) ? 'bombNeeded' : 'notYourTurn';
   }
-  if (fits(first.rank, pile, options)) return null;
+
+  const fitsNow = fits(first.rank, pile, options);
+  const usesOpen = cards.some((card) => !hand.includes(card));
+  if (usesOpen && !canFinishHand(view, cards)) {
+    const needsBomb = !fitsNow || !canFinishHand(view, same);
+    return needsBomb && makesBomb(pile, same) ? 'bombNeeded' : 'handFirst';
+  }
+  if (fitsNow) return null;
+  if (isBomb(same)) return 'bombNeeded';
   return cardToBeat(pile, options)?.rank === '7' && options.lowerSeven ? 'tooHigh' : 'tooLow';
 }

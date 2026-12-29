@@ -71,7 +71,7 @@ export type Action =
 export interface PlayerTable {
   hand: number;
   open: (Card | null)[];
-  /** Whether there is still a face-down card. Nobody knows which one, not even its owner. */
+  /** Whether there is still a face-down card. No player knows which one, not even its owner. */
   blind: boolean[];
 }
 
@@ -84,6 +84,8 @@ export interface PlayerView {
   hand: Card[];
   /** One for each seat. */
   tables: PlayerTable[];
+  /** Everybody's cards, for whoever is out and only watches. Null for everybody else. */
+  holdings: Holding[] | null;
   stock: number;
   pile: Card[];
   burned: number;

@@ -8,7 +8,12 @@ export const RULES: readonly { rule: Rule; name: string; short: string }[] = [
   { rule: 'lowerSeven', name: 'Auf 7 nur 7 oder niedriger', short: '7 oder niedriger' },
   { rule: 'skippingEight', name: '8 lässt aussetzen', short: '8 setzt aus' },
   { rule: 'turningJack', name: 'Bube dreht die Richtung', short: 'Bube dreht' },
-  { rule: 'throwingIn', name: 'Vier gleiche jederzeit vollmachen', short: 'Reinwerfen' },
+  { rule: 'throwingIn', name: 'Bomben jederzeit', short: 'Reinwerfen' },
+  {
+    rule: 'openToWatchers',
+    name: 'Wer raus ist, sieht alle Karten',
+    short: 'Zuschauer sehen alles',
+  },
 ];
 
 /** What a table agreed on, in one line. */

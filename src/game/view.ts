@@ -15,6 +15,7 @@ export function viewFor({ options, round, results }: Game, seat: Seat): PlayerVi
       open,
       blind: blind.map((card) => card !== null),
     })),
+    holdings: options.openToWatchers && finished.includes(seat) ? holdings : null,
     stock: stock.length,
     pile,
     burned: burned.length,

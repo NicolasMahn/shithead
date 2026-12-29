@@ -131,62 +131,74 @@ test('two players react to each other, also when it is not their turn', async ({
   await context.close();
 });
 
-test('reactions of a full table cover no number, name, open card or pile', async ({ page }) => {
-  let show = () => {};
-  await page.routeWebSocket(/live$/, (socket) => {
-    const server = socket.connectToServer();
-    socket.onMessage((message) => server.send(message));
-    server.onMessage((message) => socket.send(message));
-    show = () => {
-      for (const seat of [1, 2, 3, 4, 5]) {
-        socket.send(JSON.stringify({ type: 'reaction', seat, reaction: '😂' }));
-      }
-    };
-  });
-  await sitDown(page, 'sixReactions');
-  const sizes = [
-    [320, 568],
-    [412, 839],
-    [780, 360],
-    [1280, 800],
-  ] as const;
-  for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height });
-    expect(await button(page, 'Reagieren').boundingBox()).toMatchObject({ width: 44, height: 44 });
-    show();
-    await expect(page.getByRole('status', { name: /: Lachen$/ })).toHaveCount(5);
-    const covered = await page.evaluate(async () => {
-      await Promise.all(document.getAnimations().map(({ finished }) => finished));
-      const all = (selector: string) => [...document.querySelectorAll(selector)];
-      const bubbles = all('[role="status"][aria-label$=": Lachen"]');
-      const seats = bubbles.map((bubble) => bubble.closest('li'));
-      const kept = [
-        ...all('[data-place="pile"], [data-place="pile"] [data-card], [data-place="stock"]'),
-        ...seats.flatMap((seat) => [
-          ...(seat?.querySelectorAll('[aria-label$="Handkarten"], [data-card]') ?? []),
-          ...(seat?.children[2] ? [seat.children[2]] : []),
-        ]),
-      ];
-      const hits = bubbles.flatMap((bubble) => {
-        const a = bubble.getBoundingClientRect();
-        const isCut = a.top < 0 || a.left < 0 || a.right > innerWidth;
-        return [
-          ...(isCut ? ['cut off'] : []),
-          ...kept.flatMap((element) => {
-            const b = element.getBoundingClientRect();
-            const isHit =
-              Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
-              Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
-            return isHit ? [element.getAttribute('aria-label') ?? element.textContent] : [];
-          }),
-        ];
-      });
-      return { checked: kept.length, hits };
+for (const { who, table, checked } of [
+  // Pile, its card and the stock, and for each of five players a number, three cards and a name.
+  { who: 'for those who play', table: 'sixReactions', checked: 28 },
+  // No numbers, but 16 cards in hands and 15 face down.
+  { who: 'for those who are out and see all cards', table: 'sixWatching', checked: 54 },
+] as const) {
+  test(`reactions of a full table cover nothing that counts, ${who}`, async ({ page }) => {
+    let show = () => {};
+    await page.routeWebSocket(/live$/, (socket) => {
+      const server = socket.connectToServer();
+      socket.onMessage((message) => server.send(message));
+      server.onMessage((message) => socket.send(message));
+      show = () => {
+        for (const seat of [1, 2, 3, 4, 5]) {
+          socket.send(JSON.stringify({ type: 'reaction', seat, reaction: '😂' }));
+        }
+      };
     });
-    // Pile, its card and the stock, and for each of five players a number, three cards and a name.
-    expect(covered, `at ${width} × ${height}`).toEqual({ checked: 28, hits: [] });
-  }
-});
+    await sitDown(page, table);
+    const sizes = [
+      [320, 568],
+      [412, 839],
+      [780, 360],
+      [1280, 800],
+    ] as const;
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      expect(await button(page, 'Reagieren').boundingBox()).toMatchObject({
+        width: 44,
+        height: 44,
+      });
+      show();
+      await expect(page.getByRole('status', { name: /: Lachen$/ })).toHaveCount(5);
+      const covered = await page.evaluate(async () => {
+        await Promise.all(document.getAnimations().map(({ finished }) => finished));
+        const all = (selector: string) => [...document.querySelectorAll(selector)];
+        const bubbles = all('[role="status"][aria-label$=": Lachen"]');
+        const seats = bubbles.map((bubble) => bubble.closest('li'));
+        const kept = [
+          ...all('[data-place="pile"], [data-place="pile"] [data-card], [data-place="stock"]'),
+          ...seats.flatMap((seat) => [
+            ...(seat?.querySelectorAll('[aria-label$="Handkarten"], [data-card]') ?? []),
+            ...(seat?.children[2] ? [seat.children[2]] : []),
+          ]),
+        ];
+        const hits = bubbles.flatMap((bubble) => {
+          const a = bubble.getBoundingClientRect();
+          const isCut = a.top < 0 || a.left < 0 || a.right > innerWidth;
+          return [
+            ...(isCut ? ['cut off'] : []),
+            ...kept.flatMap((element) => {
+              const b = element.getBoundingClientRect();
+              // Below its rank, a covered card is empty.
+              const isCovered = element.querySelector('[data-covered="true"]');
+              const bottom = isCovered ? b.top + b.width * 0.75 : b.bottom;
+              const isHit =
+                Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+                Math.min(a.bottom, bottom) - Math.max(a.top, b.top) > 0.5;
+              return isHit ? [element.getAttribute('aria-label') ?? element.textContent] : [];
+            }),
+          ];
+        });
+        return { checked: kept.length, hits };
+      });
+      expect(covered, `at ${width} × ${height}`).toEqual({ checked, hits: [] });
+    }
+  });
+}
 
 test('the reactions stay open for a look, and a tap on a card puts them away', async ({ page }) => {
   await sitDown(page, 'reactions');
@@ -428,6 +440,30 @@ test('a 10 burns the pile where everybody can see it', async ({ page }) => {
   await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
 });
 
+test('a bomb goes on everything', async ({ page }) => {
+  await sitDown(page, 'bomb');
+  await expect(hint(page)).toHaveText('Du bist dran. König oder höher, oder deine Bombe.');
+  await tap(page, 'Kreuz 5', 'Karo 5', 'Herz 5');
+  await expect(hint(page)).toHaveText('Das geht nur als Bombe aus vier gleichen.');
+  await tap(page, 'Pik 5');
+  await Promise.all([
+    glimpse(page, 'Bombe! Der Stapel verbrennt.'),
+    button(page, 'Bombe werfen').click(),
+  ]);
+  await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+});
+
+test('the last card in hand goes together with the same one on the table', async ({ page }) => {
+  await sitDown(page, 'together');
+  await tap(page, 'Herz 9');
+  await expect(hint(page)).toHaveText('Spiel zuerst deine Handkarten.');
+  await tap(page, 'Kreuz 9');
+  await Promise.all([
+    glimpse(page, 'Stapel mit 3 Karten, oben liegt'),
+    button(page, 'Legen').click(),
+  ]);
+});
+
 test('four of a kind can be completed out of turn', async ({ page }) => {
   await sitDown(page, 'throwIn');
   await expect(hint(page)).toHaveText('Du kannst reinwerfen!');
@@ -436,6 +472,36 @@ test('four of a kind can be completed out of turn', async ({ page }) => {
   await tap(page, 'Herz 9');
   await button(page, 'Reinwerfen').click();
   await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+});
+
+test('only the open card that completes the bomb can be thrown in with a full hand', async ({
+  page,
+}) => {
+  await sitDown(page, 'openThrowIn');
+  await expect(hint(page)).toHaveText('Du kannst reinwerfen!');
+  await expect(button(page, 'Karo 10')).toBeDisabled();
+  await tap(page, 'Herz 9');
+  await button(page, 'Reinwerfen').click();
+  await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+  await expect(button(page, 'Herz 9')).toBeHidden();
+  await expect(button(page, 'Verdeckte Karte 2')).toBeDisabled();
+  await expect(dock(page).getByRole('group', { name: 'Hand' }).getByRole('button')).toHaveCount(3);
+  await expect(page.getByLabel('Noch 12 Karten im Nachziehstapel')).toBeVisible();
+});
+
+test('a bomb can start with an open card and finish with cards in hand', async ({ page }) => {
+  await sitDown(page, 'mixedBomb');
+  await expect(hint(page)).toHaveText('Du bist dran. Ein Ass oder deine Bombe.');
+  await tap(page, 'Herz 5', 'Pik 5', 'Kreuz 5');
+  await expect(button(page, 'Legen')).toBeDisabled();
+  await expect(hint(page)).toHaveText('Das geht nur als Bombe aus vier gleichen.');
+  await tap(page, 'Karo 5');
+  await button(page, 'Bombe werfen').click();
+  await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+  await expect(button(page, 'Herz 5')).toBeHidden();
+  await expect(button(page, 'Pik 5')).toBeHidden();
+  await expect(button(page, 'Karo 6')).toBeVisible();
+  await expect(page.getByLabel('Noch 10 Karten im Nachziehstapel')).toBeVisible();
 });
 
 test('the open cards are played from the table', async ({ page }) => {
@@ -459,6 +525,9 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await tap(page, 'Kreuz König');
   await button(page, 'Legen').click();
   const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
+  // The result covers the pile, so the card that ended the round has to be seen before it.
+  await expect(pile(page, /oben liegt Kreuz König/)).toBeInViewport();
+  expect(await result.isVisible()).toBe(false);
   await expect(result).toContainText('Erna ist der Shithead!');
   await expect(result.getByLabel('1 mal Shithead')).toBeVisible();
   await result.getByRole('button', { name: 'Reagieren' }).click();
@@ -472,4 +541,13 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await expect(result).toBeHidden();
   await expect(page.getByLabel('Shithead der letzten Runde')).toBeVisible();
   await expect(button(page, 'Fertig getauscht')).toBeEnabled();
+});
+
+test('whoever is out sees what the others hold and have face down', async ({ page }) => {
+  await sitDown(page, 'watching');
+  const erna = page.getByRole('listitem', { name: 'Erna' });
+  for (const card of ['Kreuz 5', 'Herz Bube', 'Karo König', 'Verdeckt: Herz 7'])
+    await expect(erna.getByRole('img', { name: card, exact: true })).toBeVisible();
+  const ben = page.getByRole('listitem', { name: 'Ben' });
+  await expect(ben.getByRole('img', { name: 'Verdeckt: Pik Ass' })).toBeVisible();
 });

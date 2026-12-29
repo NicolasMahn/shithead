@@ -18,10 +18,20 @@ export function CardFace({ card }: { card: Card }) {
   );
 }
 
+interface SmallProps {
+  card: Card;
+  /** Another card lies on its lower part, so the rank moves up. */
+  isCovered?: boolean;
+}
+
 /** A card too small for more than its rank, which is all that counts in this game. */
-export function SmallCardFace({ card }: { card: Card }) {
+export function SmallCardFace({ card, isCovered = false }: SmallProps) {
   return (
-    <span className={`${styles.card} ${styles.small}`} style={{ color: suitTone(card.suit) }}>
+    <span
+      className={`${styles.card} ${styles.small}`}
+      data-covered={isCovered}
+      style={{ color: suitTone(card.suit) }}
+    >
       {rankLabel(card.rank)}
     </span>
   );

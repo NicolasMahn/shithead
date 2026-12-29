@@ -1,10 +1,12 @@
 import { Bot, Check, WifiOff } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { seatsFrom } from '../../game/options';
+import type { Card } from '../../game/cards';
 import type { PlayerView } from '../../game/types';
 import type { SeatView } from '../../shared/protocol';
 import type { Reactions } from '../connection';
-import { CardBack } from './CardFace';
+import { CardBack, SmallCardFace } from './CardFace';
+import { cardName, sortedHand } from './presentation';
 import { ReactionBubble } from './Reactions';
 import styles from './Seats.module.css';
 import { TableCards } from './TableCards';
@@ -18,7 +20,7 @@ interface Props {
 
 /** The other players in playing order, starting with whoever comes after you. */
 export function Seats({ view, seats, reactions }: Props) {
-  const { options, seat: me, status, tables, finished, results } = view;
+  const { options, seat: me, status, tables, holdings, finished, results } = view;
   const [, ...others] = seatsFrom(options.players, me);
   const lastShithead = results.at(status.phase === 'over' ? -2 : -1);
   return (
@@ -27,6 +29,7 @@ export function Seats({ view, seats, reactions }: Props) {
         const occupant = seats[seat];
         const table = tables[seat];
         const reaction = reactions.get(seat);
+        const holding = holdings?.[seat];
         if (!occupant || !table) return null;
         const isActive =
           (status.phase === 'play' && status.turn === seat) ||
@@ -43,12 +46,16 @@ export function Seats({ view, seats, reactions }: Props) {
             data-active={isActive}
             data-away={isAway || finished.includes(seat)}
           >
-            <HeldCards
-              count={table.hand}
-              widest={others.length > 3 ? NARROW_ANGLE : WIDE_ANGLE}
-              place={`seat-${seat}`}
-            />
-            <TableCards table={table} />
+            {holding ? (
+              <ShownHand hand={sortedHand(holding.hand, options)} place={`seat-${seat}`} />
+            ) : (
+              <HeldCards
+                count={table.hand}
+                widest={others.length > 3 ? NARROW_ANGLE : WIDE_ANGLE}
+                place={`seat-${seat}`}
+              />
+            )}
+            <TableCards table={table} blind={holding?.blind ?? null} />
             <span className={styles.name}>
               {isAway ? (
                 <WifiOff size={14} aria-label="nicht verbunden" />
@@ -105,6 +112,25 @@ function HeldCards({ count, widest, place }: { count: number; widest: number; pl
           {count}
         </span>
       )}
+    </span>
+  );
+}
+
+/** A hand as those see it who are out. Its rows overlap, so that a big one stays short. */
+function ShownHand({ hand, place }: { hand: readonly Card[]; place: string }) {
+  return (
+    <span className={styles.shown} data-place={place}>
+      {hand.map((card) => (
+        <span
+          key={card.id}
+          className={styles.strip}
+          role="img"
+          aria-label={cardName(card)}
+          data-card={card.id}
+        >
+          <SmallCardFace card={card} isCovered />
+        </span>
+      ))}
     </span>
   );
 }

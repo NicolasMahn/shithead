@@ -1,6 +1,6 @@
-import { Flame } from 'lucide-react';
+import { Bomb, Flame } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { cardToBeat } from '../../game/rules';
+import { cardToBeat, FOUR, isBomb, runOf } from '../../game/rules';
 import type { PlayerView, TableEvent } from '../../game/types';
 import type { SeatView } from '../../shared/protocol';
 import { CardBack, CardChip, CardFace } from './CardFace';
@@ -85,7 +85,7 @@ function Pile({ view, onPile }: Pick<Props, 'view' | 'onPile'>) {
       {pile.length > 1 && <span className={styles.count}>{pile.length}</span>}
       {status.phase === 'burn' && (
         <span className={styles.flame}>
-          <Flame size={64} />
+          {runOf(pile) >= FOUR ? <Bomb className={styles.bomb} size={84} /> : <Flame size={64} />}
         </span>
       )}
     </button>
@@ -118,6 +118,13 @@ function EventText({
       );
     case 'played': {
       const cards = event.cards.map((card) => <CardChip key={card.id} card={card} />);
+      if (isBomb(event.cards)) {
+        return (
+          <>
+            {who} {isMe ? 'wirfst' : 'wirft'} eine Bombe {cards}
+          </>
+        );
+      }
       if (event.isThrownIn) {
         return (
           <>
