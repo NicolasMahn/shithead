@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import type { Reaction } from '../../shared/protocol';
 
 /*
- * At the table a reaction can be as small as 14 pixels. So each has its own shape and its own main
- * colour, and the words are where teeth would be: too small to read, they still look like a mouth.
+ * At the table a reaction can be as small as 14 pixels. So each has its own outline or carries its
+ * own thing, and the words are where teeth would be: too small to read, they still look like a mouth.
  */
 
 const TIP =
@@ -80,37 +80,35 @@ const GLOVE = {
 
 const DRAWINGS: Record<Reaction, (look: Look) => ReactNode> = {
   grrr: (look) => (
-    <>
-      <Head
-        look={look}
-        {...(look === 'smiley' && { tone: 'var(--red)', fold: 'var(--red-fold)' })}
-        top={<path d={FLAME_TIP} fill="var(--flame)" />}
-      >
-        <Eyes y={24} look={[0, 1]} />
-        <path
-          d="M8 15.500 22.500 22.500M40 15.500 25.500 22.500"
-          stroke="var(--ink)"
-          strokeWidth="4.500"
-          {...LINE}
-        />
-        <rect
-          x="6.500"
-          y="31.500"
-          width="35"
-          height="12"
-          rx="4"
-          fill="var(--paper)"
-          stroke="var(--ink)"
-          strokeWidth="2"
-        />
-        <path
-          d="M14.500 35.500q-4.500-2-4.500 2t4.500 2v-2h-2M18 40.500v-6h2.500q2 0 2 1.700t-2 1.700H18M20.500 37.900l2 2.600M26 40.500v-6h2.500q2 0 2 1.700t-2 1.700H26M28.500 37.900l2 2.600M34 40.500v-6h2.500q2 0 2 1.700t-2 1.700H34M36.500 37.900l2 2.600"
-          stroke="var(--ink)"
-          strokeWidth="1.700"
-          {...LINE}
-        />
-      </Head>
-    </>
+    <Head
+      look={look}
+      {...(look === 'smiley' && { tone: 'var(--red)', fold: 'var(--red-fold)' })}
+      top={<path d={FLAME_TIP} fill="var(--flame)" />}
+    >
+      <Eyes y={24} look={[0, 1]} />
+      <path
+        d="M8 15.500 22.500 22.500M40 15.500 25.500 22.500"
+        stroke="var(--ink)"
+        strokeWidth="4.500"
+        {...LINE}
+      />
+      <rect
+        x="6.500"
+        y="31.500"
+        width="35"
+        height="12"
+        rx="4"
+        fill="var(--paper)"
+        stroke="var(--ink)"
+        strokeWidth="2"
+      />
+      <path
+        d="M14.500 35.500q-4.500-2-4.500 2t4.500 2v-2h-2M18 40.500v-6h2.500q2 0 2 1.700t-2 1.700H18M20.500 37.900l2 2.600M26 40.500v-6h2.500q2 0 2 1.700t-2 1.700H26M28.500 37.900l2 2.600M34 40.500v-6h2.500q2 0 2 1.700t-2 1.700H34M36.500 37.900l2 2.600"
+        stroke="var(--ink)"
+        strokeWidth="1.700"
+        {...LINE}
+      />
+    </Head>
   ),
   haha: (look) => (
     <g transform="translate(1 .500) rotate(-9 24 26) scale(.96)">
@@ -240,21 +238,19 @@ const DRAWINGS: Record<Reaction, (look: Look) => ReactNode> = {
     </>
   ),
   out: (look) => (
-    <>
-      <Head
-        look={look}
-        top={
-          <path d="M9 17 7 2l9 6 8-8 8 8 9-6-2 15z" fill="var(--brass)" stroke="var(--brass-ink)" />
-        }
-      >
-        <path
-          d="M6 19.500h36v3q0 7-7.500 7-6.500 0-8-6h-5q-1.500 6-8 6-7.500 0-7.500-7z"
-          fill="var(--ink)"
-        />
-        <path d="M11 22.500l3 4M30 22.500l3 4" stroke="var(--paper)" strokeWidth="2" {...LINE} />
-        <path d="M15 36.500q12 6 19-3" stroke="var(--ink)" strokeWidth="3.500" {...LINE} />
-      </Head>
-    </>
+    <Head
+      look={look}
+      top={
+        <path d="M9 17 7 2l9 6 8-8 8 8 9-6-2 15z" fill="var(--brass)" stroke="var(--brass-ink)" />
+      }
+    >
+      <path
+        d="M6 19.500h36v3q0 7-7.500 7-6.500 0-8-6h-5q-1.500 6-8 6-7.500 0-7.500-7z"
+        fill="var(--ink)"
+      />
+      <path d="M11 22.500l3 4M30 22.500l3 4" stroke="var(--paper)" strokeWidth="2" {...LINE} />
+      <path d="M15 36.500q12 6 19-3" stroke="var(--ink)" strokeWidth="3.500" {...LINE} />
+    </Head>
   ),
   cry: (look) => (
     <>
@@ -347,13 +343,7 @@ interface Props {
 export function ReactionArt({ reaction, isShithead }: Props) {
   const look = isShithead ? 'turd' : 'smiley';
   return (
-    <svg
-      viewBox="-1.500 -1.500 51 51"
-      width="100%"
-      height="100%"
-      aria-hidden="true"
-      data-look={look}
-    >
+    <svg viewBox="-2 -2 52 52" width="100%" height="100%" aria-hidden="true" data-look={look}>
       {DRAWINGS[reaction](look)}
     </svg>
   );

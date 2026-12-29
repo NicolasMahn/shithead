@@ -48,9 +48,14 @@
   height: var(--size);
 }
 
-/* A phone on its side has little room above the button. */
-@media (max-height: 480px) {
+/* On a phone on its side a big hand leaves no room above the button, but there is some beside it. */
+@media (max-height: 480px) and (min-width: 560px) {
   .choices {
     --choice: 48px;
+  }
+
+  .choices[data-down='false'] {
+    right: 100%;
+    bottom: 0;
   }
 }

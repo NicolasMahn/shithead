@@ -22,6 +22,7 @@ interface Props {
 export function Seats({ view, seats, reactions }: Props) {
   const { options, seat: me, status, tables, holdings, finished, results } = view;
   const [, ...others] = seatsFrom(options.players, me);
+  // The badge waits for the next round. Until then the result says who lost.
   const lastShithead = results.at(status.phase === 'over' ? -2 : -1);
   return (
     <ul className={styles.seats}>

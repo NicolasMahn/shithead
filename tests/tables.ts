@@ -64,7 +64,20 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   lostMove: turn,
   lostAnswer: turn,
   lostLeave: turn,
-  reactions: turn,
+  // A hand of two rows takes the most room from the table on a phone held sideways.
+  reactions: () =>
+    table({
+      players: [
+        '4c 4d 5c 5d 6c 6d 8c 8d 8h Jd Js Kc Kd Ac Ad 10c|5s 10d Qh|6c 6d 6h',
+        '5c 8h Jh|Kd 2s Ah|7c 7d 7h',
+        '7s 8s 9s|Ks 2d As|3c 3d 3h',
+        '7s 8s 9s|Ks 2d As|3c 3d 3h',
+        '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
+        '9c 9d 9h|5h 5s 6h|Qc Qd Qs',
+      ],
+      pile: '4h',
+      stock: 6,
+    }),
   sleeping: turn,
   sixReactions: () =>
     withLongEvent(
