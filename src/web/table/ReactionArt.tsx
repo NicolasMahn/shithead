@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import type { Reaction } from '../../shared/protocol';
 
 /*
- * At the table a reaction can be as small as 14 pixels. So each has its own outline or carries its
- * own thing, and the words are where teeth would be: too small to read, they still look like a mouth.
+ * A reaction is seen for a moment, from the corner of the eye. So each has its own outline or carries
+ * its own thing, and the words are where teeth would be: also unread, they still look like a mouth.
  */
 
 const TIP =

@@ -202,17 +202,15 @@
 }
 
 /* A short screen needs the room for the reactions. The backs only say that there are cards. */
-@media (max-height: 620px) {
-  .held {
-    height: 36px;
-  }
-
+@media (max-height: 680px), (min-width: 760px) and (max-height: 780px) {
   .seat > .held {
     --card: 18px;
+    height: 36px;
   }
 
   .count {
     top: 12px;
+    font-size: 17px;
   }
 }
 

@@ -152,9 +152,11 @@ for (const { who, table, checked } of [
     await sitDown(page, table);
     const sizes = [
       [320, 568],
+      [344, 882],
       [412, 839],
       [780, 360],
       [667, 300],
+      [1280, 720],
       [1280, 800],
     ] as const;
     for (const [width, height] of sizes) {
@@ -212,6 +214,19 @@ for (const { who, table, checked } of [
     }
   });
 }
+
+test('the place for the reactions pushes no button off the screen', async ({ page }) => {
+  await sitDown(page, 'fits');
+  for (const [width, height] of [
+    [360, 640],
+    [390, 664],
+    [1280, 720],
+    [1366, 768],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(button(page, 'Stapel nehmen')).toBeInViewport({ ratio: 1 });
+  }
+});
 
 test('a reaction is gone after the phone slept, also when its clock stood still', async ({
   page,

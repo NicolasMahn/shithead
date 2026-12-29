@@ -10,17 +10,17 @@
   color: var(--text-soft);
 }
 
-.trigger[data-showing='true'] {
-  position: relative;
-}
-
-/* Beside the own cards there is more room than the button takes. */
+/*
+ * Beside the own cards there is more room than the button takes: half the screen without half of the
+ * cards and the gutter.
+ */
 .own {
+  --bubble: min(72px, 50vw - 106px);
   position: absolute;
   top: 0;
   right: 0;
-  width: 72px;
-  height: 72px;
+  width: var(--bubble);
+  height: var(--bubble);
   pointer-events: none;
   animation: appear 0.2s ease-out;
 }
@@ -53,10 +53,9 @@
 }
 
 .bubble {
-  --size: var(--bubble, 26px);
   display: grid;
-  width: var(--size);
-  height: var(--size);
+  width: var(--bubble);
+  height: var(--bubble);
   animation: appear 0.2s ease-out;
 }
 
