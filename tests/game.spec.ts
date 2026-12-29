@@ -207,6 +207,9 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await tap(page, 'Kreuz König');
   await button(page, 'Legen').click();
   const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
+  // The result covers the pile, so the card that ended the round has to be seen before it.
+  await expect(pile(page, /oben liegt Kreuz König/)).toBeInViewport();
+  expect(await result.isVisible()).toBe(false);
   await expect(result).toContainText('Erna ist der Shithead!');
   await expect(result.getByLabel('1 mal Shithead')).toBeVisible();
   // Browsers let nobody keep a dialog open against repeated Escape or Back. The game needs an answer.

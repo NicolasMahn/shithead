@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { Seat } from '../../game/options';
 import type { PlayerView } from '../../game/types';
 import type { ClientMessage, RoomView } from '../../shared/protocol';
@@ -17,7 +18,17 @@ interface Props {
   onLeave: () => void;
 }
 
+/** The result covers the pile. Everybody wants to see the card that ended the round first. */
+const LAST_LOOK_MS = 2000;
+
 export function RoundOver({ room, game, shithead, isWaiting, send, onLeave }: Props) {
+  const [isShown, setIsShown] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsShown(true), LAST_LOOK_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!isShown) return null;
+
   const isReady = room.ready.includes(room.seat);
   const missing = room.seats.flatMap((seat, index) =>
     seat?.kind === 'human' && seat.connected && !room.ready.includes(index) ? [seat.name] : [],
