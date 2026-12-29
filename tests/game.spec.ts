@@ -464,6 +464,8 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await result.getByRole('button', { name: 'Reagieren' }).click();
   await result.getByRole('button', { name: 'Feiern' }).click();
   await expect(result.getByRole('status', { name: 'Nicolas: Feiern' })).toBeVisible();
+  await expect(result.getByText('🎉')).toHaveCount(1);
+  await expect(result.getByRole('button', { name: 'Reagieren' })).toBeDisabled();
   // Browsers let nobody keep a dialog open against repeated Escape or Back. The game needs an answer.
   for (let times = 0; times < 4; times++) await page.keyboard.press('Escape');
   await result.getByRole('button', { name: 'Noch eine Runde' }).click();

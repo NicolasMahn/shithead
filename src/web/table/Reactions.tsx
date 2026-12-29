@@ -16,8 +16,8 @@ const REACTION_NAMES: Record<Reaction, string> = {
 
 interface PickerProps {
   /** What the player shows right now. The next one has to wait until it is gone. */
-  shown: Reaction | undefined;
-  /** Null when nobody would see it. */
+  shown?: Reaction | undefined;
+  /** Null when they cannot react now. */
   onPick: ((reaction: Reaction) => void) | null;
   opensDown?: boolean;
 }

@@ -41,7 +41,8 @@ export function RoundOver({
       <div className={styles.result}>
         {isStruggling && <BadConnection />}
         <div className={styles.react}>
-          <ReactionPicker shown={reactions.get(room.seat)} onPick={onReact} opensDown />
+          {/* The tally already shows the player's own reaction. */}
+          <ReactionPicker onPick={reactions.has(room.seat) ? null : onReact} opensDown />
         </div>
         <span className={styles.trophy}>
           <Turd size={92} />
