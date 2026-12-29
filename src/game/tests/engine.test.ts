@@ -100,6 +100,16 @@ test('every 8 skips a player', () => {
   assert.equal(turnOf(play(ordinary, 0, playing('8c'))), 1);
 });
 
+test('an invisible 3 passes an 8 on', () => {
+  const setup = { players: ['3c 3d 5c', '9h', 'Jh', 'Qh'], pile: '8c' };
+  assert.equal(turnOf(play(table(setup), 0, playing('3c'))), 2);
+  assert.equal(turnOf(play(table(setup), 0, playing('3c 3d'))), 3);
+  assert.equal(turnOf(play(table({ ...setup, pile: '8c 3h' }), 0, playing('3c'))), 2);
+  assert.equal(turnOf(play(table({ ...setup, pile: '8c 9c' }), 0, playing('3c'))), 1);
+  const ordinary = table({ ...setup, options: { skippingEight: false } });
+  assert.equal(turnOf(play(ordinary, 0, playing('3c'))), 1);
+});
+
 test('a jack turns the direction around if the table wants that, and two of them do not', () => {
   const setup = { players: ['Jc Jd 5c', '9h', 'Kh', 'Qh'], options: { turningJack: true } };
   const turned = play(table(setup), 0, playing('Jc'));

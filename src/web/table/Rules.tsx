@@ -42,7 +42,11 @@ export function Rules({ options }: { options: TableOptions }) {
         {skippingEight && (
           <>
             <dt>8</dt>
-            <dd>Der Nächste setzt aus, bei zwei Achten die nächsten zwei.</dd>
+            <dd>
+              Der Nächste setzt aus, bei zwei Achten die nächsten zwei.
+              {invisibleThree &&
+                ' Wer eine 3 darauf legt, lässt wieder den Nächsten aussetzen, bei zwei Dreien die nächsten zwei.'}
+            </dd>
           </>
         )}
         <dt>10</dt>
