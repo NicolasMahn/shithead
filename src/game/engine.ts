@@ -1,6 +1,6 @@
 import { createCards, heightOf, type Card } from './cards';
 import { CARDS_EACH, decksFor, seatsFrom, type Seat, type TableOptions } from './options';
-import { cardToBeat, faultOf, fits, isBurning, isWild, sourceOf, type Fault } from './rules';
+import { cardToBeat, faultOf, fits, isBurning, isWild, type Fault } from './rules';
 import type { Action, Game, Holding, Round, Source, TableEvent } from './types';
 import { viewFor } from './view';
 
@@ -59,7 +59,8 @@ export function play(before: Game, seat: Seat, action: Action): Game {
     }
     case 'play': {
       const cards = takeFrom(holding, action.cards);
-      layDown(game, seat, cards, must(sourceOf(view)));
+      const from = cards.some((card) => view.hand.includes(card)) ? 'hand' : 'open';
+      layDown(game, seat, cards, from);
       break;
     }
     case 'reveal': {

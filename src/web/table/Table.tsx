@@ -1,7 +1,7 @@
 import { BookOpen, LogOut, Menu, MoveLeft, MoveRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Card } from '../../game/cards';
-import { choicesOf, faultOf, isBomb, openCardsOf, playableCards, sourceOf } from '../../game/rules';
+import { faultOf, isBomb, openCardsOf, playableCards, sourceOf } from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
 import type { ClientMessage, RoomView, ServerMessage } from '../../shared/protocol';
 import { BotLevelPicker } from '../ui/BotLevelPicker';
@@ -87,7 +87,9 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
 
   const playable = playableCards(game);
   const canThrowIn = !isTurn && playable.length > 0;
-  const canChooseOpen = isSwapping || choicesOf(game).some((card) => open.includes(card));
+  const selectableOpen =
+    isSwapping || source === 'open' ? open : open.filter((card) => playable.includes(card));
+  const canChooseOpen = selectableOpen.length > 0;
   const fitting = isTurn || canThrowIn ? new Set(playable.map(({ id }) => id)) : null;
 
   const canTake = isTurn && pile.length > 0 && !isWaiting;
@@ -123,7 +125,8 @@ export function Table({ room, game, refusal, isWaiting, send, onLeave }: Props) 
               table={own}
               selected={chosen}
               fitting={canChooseOpen ? fitting : null}
-              onOpen={canChooseOpen ? choose : null}
+              selectable={selectableOpen}
+              onOpen={choose}
               onBlind={
                 isTurn && source === 'blind' && !isWaiting
                   ? (index) => act({ type: 'reveal', index })

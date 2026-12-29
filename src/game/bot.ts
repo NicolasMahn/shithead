@@ -1,7 +1,7 @@
 import { heightOf, RANKS, type Card, type Rank } from './cards';
 import type { BotLevel } from './levels';
 import type { TableOptions } from './options';
-import { choicesOf, faultOf, isWild, openCardsOf, sourceOf, throwInsOf } from './rules';
+import { faultOf, isWild, openCardsOf, playableCards, sourceOf, throwInsOf } from './rules';
 import type { Action, PlayerView } from './types';
 
 export interface Habits {
@@ -48,8 +48,7 @@ export function decide(view: PlayerView, habits: Habits, random: () => number): 
     const left = blind.flatMap((isThere, index) => (isThere ? [index] : []));
     return { type: 'reveal', index: left[Math.floor(random() * left.length)] ?? 0 };
   }
-  const [best] = plays(choicesOf(view), options)
-    .filter((cards) => faultOf(view, playing(cards)) === null)
+  const [best] = plays(view)
     .map((cards) => ({ cards, rating: rate(cards, options) + random() * habits.whim }))
     .toSorted((a, b) => b.rating - a.rating);
   return best ? playing(best.cards) : { type: 'take' };
@@ -60,13 +59,15 @@ const playing = (cards: readonly Card[]): Action => ({
   cards: cards.map(({ id }) => id),
 });
 
-/** All cards of a rank together, or one of them. Wild cards are too good to play together. */
-function plays(cards: readonly Card[], options: TableOptions): Card[][] {
+/** Keep wild cards for later when one alone is a legal move. */
+function plays(view: PlayerView): Card[][] {
+  const cards = playableCards(view);
   return RANKS.flatMap((rank) => {
     const same = cards.filter((card) => card.rank === rank);
     if (same.length === 0) return [];
-    if (same.length === 1 || isWild(rank, options)) return [same.slice(0, 1)];
-    return [same, same.slice(0, 1)];
+    const one = same.slice(0, 1);
+    if (same.length === 1 || faultOf(view, playing(one))) return [same];
+    return isWild(rank, view.options) ? [one] : [same, one];
   });
 }
 
