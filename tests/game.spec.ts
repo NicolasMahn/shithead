@@ -203,9 +203,31 @@ test('whoever leaves over a dead connection does not stay at the table', async (
   await expect(page.getByRole('button', { name: 'Tisch eröffnen' })).toBeVisible({
     timeout: 15_000,
   });
-  // They were the last person there.
   const code = new URL(table).pathname.slice(1);
-  expect((await page.request.get(`/api/rooms/${code}`)).status()).toBe(404);
+  const invitation = await page.request.get(`/api/rooms/${code}`);
+  expect(await invitation.json()).toMatchObject({ names: [] });
+});
+
+test('whoever leaves a game can come back to their own cards', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await page.getByRole('button', { name: /starten$/ }).click();
+  await expect(dock(page)).toBeVisible();
+  const cards = () =>
+    dock(page)
+      .getByRole('button')
+      .evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')).filter(Boolean));
+  await expect.poll(async () => (await cards()).length).toBeGreaterThan(2);
+  const before = await cards();
+
+  await page.getByRole('button', { name: 'Menü' }).click();
+  await page.getByRole('button', { name: 'Tisch verlassen' }).click();
+  const leaving = page.getByRole('dialog', { name: 'Tisch verlassen' });
+  await leaving.getByRole('button', { name: 'Tisch verlassen' }).click();
+  await page.getByRole('button', { name: /^Zurück an Tisch/ }).click();
+  await page.getByRole('button', { name: 'Mitspielen' }).click();
+  await expect.poll(cards).toEqual(before);
 });
 
 test('joining over a bad connection takes one seat, also after a reload', async ({

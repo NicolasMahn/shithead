@@ -21,9 +21,10 @@ export class RoomStore {
         try {
           const saved = JSON.parse(readFileSync(join(this.#directory, file), 'utf8')) as {
             format: number;
-            room: RoomState;
+            room: Omit<RoomState, 'leavers'> & Partial<Pick<RoomState, 'leavers'>>;
           };
-          return saved.format === FORMAT ? [saved.room] : [];
+          // Tables saved before people could come back have no list of them.
+          return saved.format === FORMAT ? [{ leavers: [], ...saved.room }] : [];
         } catch {
           return [];
         }

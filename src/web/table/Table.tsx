@@ -240,7 +240,7 @@ export function Table({ room, game, refusal, wish, isStruggling, send }: Props) 
         <Sheet label="Tisch verlassen" onClose={() => setSheet(null)}>
           <div className={styles.sheet}>
             {isStruggling && <BadConnection />}
-            <p>Ein Bot spielt für dich weiter.</p>
+            <p>Ein Bot spielt für dich weiter, bis du zurückkommst.</p>
             <Button tone="primary" disabled={isWaiting} onClick={() => send({ type: 'leave' })}>
               Tisch verlassen
             </Button>

@@ -225,7 +225,7 @@ test('a wish counts once, however often and late a bad connection delivers it', 
   });
   const room = new Room(
     { ...newRoomState('BBBBB', game.options), seats, game },
-    { botDelayMs: 0, absentAfterMs: 0, onChange: () => {}, onEmpty: () => {} },
+    { botDelayMs: 0, absentAfterMs: 0, onChange: () => {} },
   );
   const seen: RoomView[] = [];
   room.connect('anna', (message) => {
@@ -269,7 +269,6 @@ test('what was meant for an earlier round does not count for a later one', () =>
     botDelayMs: 0,
     absentAfterMs: 0,
     onChange: () => {},
-    onEmpty: () => {},
   });
   room.handle('anna', 1, { type: 'nextRound', round: 1 });
   assert.deepEqual(state.ready, []);
@@ -291,7 +290,7 @@ test('nobody counts as gone while they only connect', () => {
     });
     const room = new Room(
       { ...newRoomState('BBBBB', game.options), seats, game },
-      { botDelayMs: 0, absentAfterMs: 5000, onChange: () => {}, onEmpty: () => {} },
+      { botDelayMs: 0, absentAfterMs: 5000, onChange: () => {} },
     );
     let seen: RoomView | null = null;
     const latest = () => seen as RoomView | null;
@@ -361,7 +360,7 @@ test('bots leave people the time to complete four of a kind', () => {
     ];
     const room = new Room(
       { ...newRoomState('BBBBB', game.options), seats, game },
-      { botDelayMs: 1000, absentAfterMs: 0, onChange: () => {}, onEmpty: () => {} },
+      { botDelayMs: 1000, absentAfterMs: 0, onChange: () => {} },
     );
     let seen: RoomView | null = null;
     const latest = () => (seen as RoomView | null)?.game;
@@ -404,14 +403,55 @@ test('the page answers at the root and at every table, and files stay files', as
   assert.equal((await fetch(`${address}/api/nothing`)).status, 404);
 });
 
-test('the table closes when the last person leaves', async () => {
-  const { code, clients } = await open({}, 'Anna');
+test('whoever leaves comes back to their own cards, even if nobody else was there', async () => {
+  const { code, tokens, clients } = await open({ players: 3 }, 'Anna');
   const [anna] = clients;
   assert.ok(anna);
+  anna.send({ type: 'start' });
+  await anna.when((client) => client.isAwaited);
+  const before = anna.room?.game;
   const closed = new Promise<number>((resolve) => anna.socket.once('close', resolve));
   anna.send({ type: 'leave' });
   assert.equal(await closed, CLOSE_UNKNOWN);
-  await waitFor(async () => (await fetch(`${address}/api/rooms/${code}`)).status === 404);
+
+  await app.close();
+  await start();
+  const token = tokens[first] ?? '';
+  assert.equal((await post(`/api/rooms/${code}/players`, { name: 'Anna', token })).status, 204);
+  const back = new Client(code, token);
+  await back.when(({ room }) => room !== null);
+  assert.equal(back.room?.seat, first);
+  assert.deepEqual(back.room?.game, before);
+});
+
+test('a seat somebody left is given away last, and their late wishes no longer count', () => {
+  const game = table({ players: ['4c', '5c', '6c'], status: { phase: 'swap', ready: [] } });
+  const state = {
+    ...newRoomState('BBBBB', { ...game.options, players: 3 as const }),
+    seats: [
+      { kind: 'human' as const, name: 'Anna', token: 'anna', standIn: false },
+      { kind: 'bot' as const, name: 'Erna' },
+      { kind: 'bot' as const, name: 'Kurt' },
+    ],
+    game,
+  };
+  const room = new Room(state, { botDelayMs: 0, absentAfterMs: 0, onChange: () => {} });
+  const names = () => state.seats.map(({ name }) => name);
+
+  room.handle('anna', 1, { type: 'leave' });
+  room.join('Ben', 'ben');
+  assert.deepEqual(names(), ['Anna', 'Ben', 'Kurt']);
+  room.join('Anna', 'anna');
+  room.handle('anna', 1, { type: 'leave' });
+  assert.equal(room.knows('anna'), true);
+
+  // With no other seat left, a newcomer does get it.
+  room.join('Cleo', 'cleo');
+  room.handle('anna', 2, { type: 'leave' });
+  room.join('Dora', 'dora');
+  assert.deepEqual(names(), ['Dora', 'Ben', 'Cleo']);
+  assert.throws(() => room.join('Anna', 'anna'), { fault: 'roomFull' });
+  room.close();
 });
 
 async function waitFor(condition: () => boolean | Promise<boolean>): Promise<void> {

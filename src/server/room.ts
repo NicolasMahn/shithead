@@ -24,6 +24,14 @@ interface Human {
   heard?: number;
 }
 
+/** Somebody who left and may come back to their seat, unless another person has taken it. */
+interface Leaver {
+  seat: Seat;
+  token: string;
+  /** Kept, so that a wish which arrives late cannot count after they are back. */
+  heard: number;
+}
+
 type Occupant = Human | { kind: 'bot'; name: string };
 
 /** Everything about a table that must survive a restart. */
@@ -31,6 +39,8 @@ export interface RoomState {
   code: string;
   options: TableOptions;
   seats: (Occupant | null)[];
+  /** At most one for each seat. */
+  leavers: Leaver[];
   botLevel: BotLevel;
   game: Game | null;
   ready: Seat[];
@@ -52,8 +62,6 @@ export interface RoomOptions {
   /** How long somebody may be without a connection before the table counts them as gone. */
   absentAfterMs: number;
   onChange: (state: RoomState) => void;
-  /** The last human left. */
-  onEmpty: (code: string) => void;
 }
 
 type Step = 'settle' | 'swap' | 'move' | 'moveSlowly';
@@ -80,6 +88,7 @@ export function newRoomState(code: string, options: TableOptions): RoomState {
     code,
     options,
     seats: seatsOf(options.players).map(() => null),
+    leavers: [],
     botLevel: 'normal',
     game: null,
     ready: [],
@@ -120,13 +129,16 @@ export class Room {
     };
   }
 
-  /** Seats a new human. The token is the secret that lets them come back. */
+  /** Seats a human, if possible where they sat before. The token is the secret that proves it. */
   join(name: string, token: string): void {
     // They asked again because the first answer never reached them.
     if (this.knows(token)) return;
-    const seat = this.#freeSeat();
+    const { leavers, seats } = this.#state;
+    const leaver = leavers.find((other) => other.token === token);
+    const seat = leaver && this.#isFree(leaver.seat) ? leaver.seat : this.#freeSeat();
     if (seat === null) throw new RoomError('roomFull');
-    this.#state.seats[seat] = { kind: 'human', name, token, standIn: false };
+    seats[seat] = { kind: 'human', name, token, standIn: false, heard: leaver?.heard ?? 0 };
+    this.#state.leavers = leavers.filter((other) => other !== leaver && other.seat !== seat);
     this.#awaitConnection(token);
     this.#changed();
   }
@@ -264,19 +276,31 @@ export class Room {
   }
 
   #leave(seat: Seat, token: string): void {
-    const { game, seats } = this.#state;
-    const occupant = seats[seat];
-    seats[seat] = game && occupant ? { kind: 'bot', name: occupant.name } : null;
+    const { game, leavers, seats } = this.#state;
+    const human = this.#humanAt(seat);
+    if (!human) return;
+    seats[seat] = game ? { kind: 'bot', name: human.name } : null;
+    this.#state.leavers = [
+      ...leavers.filter((other) => other.seat !== seat),
+      { seat, token, heard: human.heard ?? 0 },
+    ];
     this.#state.ready = this.#state.ready.filter((other) => other !== seat);
     this.#connections.delete(token);
     this.#continueIfReady();
   }
 
   /** Before the game any empty seat, afterwards the seat of a bot. */
+  #isFree(seat: Seat): boolean {
+    const occupant = this.#state.seats[seat];
+    return this.#state.game ? occupant?.kind === 'bot' : !occupant;
+  }
+
+  /** A seat that somebody may come back to is given away last. */
   #freeSeat(): Seat | null {
-    const { game, seats } = this.#state;
-    const free = seats.findIndex((occupant) => (game ? occupant?.kind === 'bot' : !occupant));
-    return free < 0 ? null : free;
+    const { leavers, options } = this.#state;
+    const free = seatsOf(options.players).filter((seat) => this.#isFree(seat));
+    const isLeft = (seat: Seat) => leavers.some((leaver) => leaver.seat === seat);
+    return free.find((seat) => !isLeft(seat)) ?? free[0] ?? null;
   }
 
   #seatOf(token: string): Seat | null {
@@ -297,11 +321,6 @@ export class Room {
 
   #changed(): void {
     if (this.#isClosed) return;
-    if (!this.#state.seats.some((occupant) => occupant?.kind === 'human')) {
-      this.close();
-      this.#options.onEmpty(this.#state.code);
-      return;
-    }
     this.#state.updatedAt = new Date().toISOString();
     this.#options.onChange(this.#state);
     this.#broadcast();

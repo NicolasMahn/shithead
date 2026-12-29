@@ -29,7 +29,7 @@ ESLint enforces these borders. The browser only ever receives what its player ma
 
 Phones lose their connection all the time. The browser keeps what a player asked for and sends it again after every reconnect, until the server says that it has dealt with it. Every player's wishes are numbered, so none counts twice, however late it arrives.
 
-Each table is a small JSON file in `DATA_DIR`, so games survive a restart. Tables nobody used for 14 days are deleted. When the saved shape changes, raise `FORMAT` in `src/server/store.ts`.
+Each table is a small JSON file in `DATA_DIR`, so games survive a restart. Tables nobody used for 14 days are deleted. Whoever leaves a table can come back to their seat, unless somebody else has taken it: the browser keeps a secret token for each table in `localStorage`. When the saved shape changes, raise `FORMAT` in `src/server/store.ts`.
 
 ## Working on it
 

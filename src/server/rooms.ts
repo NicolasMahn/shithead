@@ -50,7 +50,6 @@ export class Rooms {
     const room = new Room(state, {
       ...this.#pace,
       onChange: (changed) => this.#store.save(changed),
-      onEmpty: (code) => this.#remove(code),
     });
     this.#rooms.set(state.code, room);
     return room;

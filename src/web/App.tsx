@@ -2,7 +2,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react';
 import { ROOM_CODE } from '../shared/protocol';
 import { Home } from './lobby/Home';
 import { Join } from './lobby/Join';
-import { forgetSeat, rememberedToken, rememberSeat } from './memory';
+import { rememberedToken, rememberSeat } from './memory';
 import { Room } from './Room';
 
 function subscribeToAddress(listener: () => void) {
@@ -32,10 +32,8 @@ function enter(code: string, token: string, name: string) {
 
 function Table({ code }: { code: string }) {
   const [token, setToken] = useState(() => rememberedToken(code));
-  const leave = useCallback(() => {
-    forgetSeat(code);
-    goTo('/');
-  }, [code]);
+  // The browser keeps the token, because it is what brings the player back to their seat.
+  const leave = useCallback(() => goTo('/'), []);
   const loseSeat = useCallback(() => setToken(null), []);
 
   if (token) return <Room code={code} token={token} onLeave={leave} onUnknown={loseSeat} />;
