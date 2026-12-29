@@ -231,7 +231,7 @@ test('the reactions stay open for a look, and a tap on a card puts them away', a
     await page.setViewportSize({ width, height });
     // The first and the last one, so all of them.
     await expect(button(page, 'Knurren')).toBeInViewport({ ratio: 1 });
-    await expect(button(page, 'Shithead')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'Heulen')).toBeInViewport({ ratio: 1 });
   }
   await tap(page, 'Karo Bube');
   await expect(button(page, 'Auslachen')).toBeHidden();
@@ -571,6 +571,35 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await expect(result).toBeHidden();
   await expect(page.getByLabel('Shithead der letzten Runde')).toBeVisible();
   await expect(button(page, 'Fertig getauscht')).toBeEnabled();
+});
+
+test('only the reactions of the shithead look like one, until somebody else loses', async ({
+  page,
+}) => {
+  let show = () => {};
+  await page.routeWebSocket(/live$/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => server.send(message));
+    server.onMessage((message) => socket.send(message));
+    show = () => socket.send(JSON.stringify({ type: 'reaction', seat: 1, reaction: 'haha' }));
+  });
+  await sitDown(page, 'shitheadChanges');
+  const erna = page.getByRole('status', { name: 'Erna: Auslachen' }).locator('svg');
+  await button(page, 'Reagieren').click();
+  await expect(button(page, 'Knurren').locator('svg')).toHaveAttribute('data-look', 'turd');
+  show();
+  await expect(erna).toHaveAttribute('data-look', 'smiley');
+
+  await tap(page, 'Kreuz König');
+  await button(page, 'Legen').click();
+  const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
+  await result.getByRole('button', { name: 'Reagieren' }).click();
+  await expect(result.getByRole('button', { name: 'Knurren' }).locator('svg')).toHaveAttribute(
+    'data-look',
+    'smiley',
+  );
+  show();
+  await expect(result.getByRole('status').locator('svg')).toHaveAttribute('data-look', 'turd');
 });
 
 test('the result opens at its top, also when a phone on its side cannot show all of it', async ({

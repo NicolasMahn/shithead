@@ -1,6 +1,7 @@
 import { heightOf, type Card, type Rank, type Suit } from '../../game/cards';
 import type { Seat, TableOptions } from '../../game/options';
 import { isWild } from '../../game/rules';
+import type { PlayerView } from '../../game/types';
 import type { SeatView } from '../../shared/protocol';
 
 const SUIT_NAMES: Record<Suit, string> = {
@@ -47,6 +48,11 @@ export function sortedHand(hand: readonly Card[], options: TableOptions): Card[]
 
 export function nameOf(seats: readonly (SeatView | null)[], seat: Seat): string {
   return seats[seat]?.name ?? '';
+}
+
+/** Whoever lost the last round, until the next one is lost. Nobody in the first round. */
+export function isShithead({ results }: PlayerView, seat: Seat): boolean {
+  return results.at(-1) === seat;
 }
 
 export function listNames(names: readonly string[]): string {

@@ -73,7 +73,11 @@ export function RoundOver({
         {/* Last, because a sheet puts the focus on its first button. */}
         <div className={styles.react}>
           {/* The tally already shows the player's own reaction. */}
-          <ReactionPicker onPick={reactions.has(room.seat) ? null : onReact} opensDown />
+          <ReactionPicker
+            isShithead={shithead === game.seat}
+            onPick={reactions.has(room.seat) ? null : onReact}
+            opensDown
+          />
         </div>
       </div>
     </Sheet>

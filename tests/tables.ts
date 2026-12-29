@@ -32,6 +32,7 @@ export const TABLES = {
   lastCard: 'KKKK',
   lastCardSideways: 'DDDH',
   watching: 'NNNN',
+  shitheadChanges: 'DDDJ',
 } as const;
 
 /** The longest text about a move, as the only thing that happened so far. */
@@ -129,6 +130,7 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   blind: () => table({ players: ['||6c', '5c 8h Jh|Kd 2s Ah|7c 7d 7h'], pile: '9c Qc' }),
   lastCard,
   lastCardSideways: lastCard,
+  shitheadChanges: () => ({ ...lastCard(), results: [0] }),
   sixWatching: () =>
     withLongEvent(
       table({

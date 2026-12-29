@@ -11,29 +11,47 @@ const TIP =
 const FLAME_TIP =
   'M24 0c1 4 8 6 8 12 1.500-1 2-2.500 2-4 3 4 4 12-3 13H17c-7-1-6-8-2-12 0 2 .500 3 2 4 0-6 6-7 7-13z';
 
-interface TurdProps {
+/** Only the Shithead looks like one. Everybody else has the same moods on a round face. */
+type Look = 'smiley' | 'turd';
+
+interface HeadProps {
+  look: Look;
   tone?: string;
   fold?: string;
-  tip?: ReactNode;
+  /** What it wears instead of its tip, or on its round head. */
+  top?: ReactNode;
+  /** The face, drawn for the turd. A smiley is narrower towards its chin, so it gets a smaller one. */
+  children?: ReactNode;
 }
 
-/** The turd of this game, with more room for a face. */
-function Body({ tone = 'var(--turd)', fold = 'var(--turd-fold)', tip }: TurdProps) {
-  const coils = (
+function Head({ look, top, children, ...colours }: HeadProps) {
+  const isTurd = look === 'turd';
+  const {
+    tone = isTurd ? 'var(--turd)' : 'var(--smiley)',
+    fold = isTurd ? 'var(--turd-fold)' : 'var(--smiley-fold)',
+  } = colours;
+  const shape = isTurd ? (
     <>
-      {tip ?? <path d={TIP} />}
+      {top ?? <path d={TIP} />}
       <rect x="6.500" y="15" width="35" height="18" rx="9" />
       <rect x="2.500" y="28.500" width="43" height="17" rx="8.500" />
     </>
+  ) : (
+    <>
+      <circle cx="24" cy={top ? 28 : 24.5} r={top ? 18.5 : 21.5} />
+      {top}
+    </>
   );
+  const smaller = top ? 'translate(5.280 5.500) scale(.78)' : 'translate(3.360 -.700) scale(.86)';
   return (
     <>
       <g stroke="var(--ink)" strokeWidth="4" strokeLinejoin="round">
-        {coils}
+        {shape}
       </g>
       <g fill={tone} stroke={fold} strokeWidth="1.200">
-        {coils}
+        {shape}
       </g>
+      <g transform={isTurd ? undefined : smaller}>{children}</g>
     </>
   );
 }
@@ -60,55 +78,57 @@ const GLOVE = {
   strokeLinejoin: 'round',
 } as const;
 
-const DRAWINGS: Record<Reaction, ReactNode> = {
-  grrr: (
+const DRAWINGS: Record<Reaction, (look: Look) => ReactNode> = {
+  grrr: (look) => (
     <>
-      <Body
-        tone="var(--red)"
-        fold="var(--red-fold)"
-        tip={<path d={FLAME_TIP} fill="var(--flame)" />}
-      />
-      <Eyes y={24} look={[0, 1]} />
-      <path
-        d="M8 15.500 22.500 22.500M40 15.500 25.500 22.500"
-        stroke="var(--ink)"
-        strokeWidth="4.500"
-        {...LINE}
-      />
-      <rect
-        x="6.500"
-        y="31.500"
-        width="35"
-        height="12"
-        rx="4"
-        fill="var(--paper)"
-        stroke="var(--ink)"
-        strokeWidth="2"
-      />
-      <path
-        d="M14.500 35.500q-4.500-2-4.500 2t4.500 2v-2h-2M18 40.500v-6h2.500q2 0 2 1.700t-2 1.700H18M20.500 37.900l2 2.600M26 40.500v-6h2.500q2 0 2 1.700t-2 1.700H26M28.500 37.900l2 2.600M34 40.500v-6h2.500q2 0 2 1.700t-2 1.700H34M36.500 37.900l2 2.600"
-        stroke="var(--ink)"
-        strokeWidth="1.700"
-        {...LINE}
-      />
+      <Head
+        look={look}
+        {...(look === 'smiley' && { tone: 'var(--red)', fold: 'var(--red-fold)' })}
+        top={<path d={FLAME_TIP} fill="var(--flame)" />}
+      >
+        <Eyes y={24} look={[0, 1]} />
+        <path
+          d="M8 15.500 22.500 22.500M40 15.500 25.500 22.500"
+          stroke="var(--ink)"
+          strokeWidth="4.500"
+          {...LINE}
+        />
+        <rect
+          x="6.500"
+          y="31.500"
+          width="35"
+          height="12"
+          rx="4"
+          fill="var(--paper)"
+          stroke="var(--ink)"
+          strokeWidth="2"
+        />
+        <path
+          d="M14.500 35.500q-4.500-2-4.500 2t4.500 2v-2h-2M18 40.500v-6h2.500q2 0 2 1.700t-2 1.700H18M20.500 37.900l2 2.600M26 40.500v-6h2.500q2 0 2 1.700t-2 1.700H26M28.500 37.900l2 2.600M34 40.500v-6h2.500q2 0 2 1.700t-2 1.700H34M36.500 37.900l2 2.600"
+          stroke="var(--ink)"
+          strokeWidth="1.700"
+          {...LINE}
+        />
+      </Head>
     </>
   ),
-  haha: (
+  haha: (look) => (
     <g transform="translate(1 .500) rotate(-9 24 26) scale(.96)">
-      <Body />
-      <path
-        d="M11 17.500l8 3.500-8 3.500M37 17.500l-8 3.500 8 3.500"
-        stroke="var(--ink)"
-        strokeWidth="3"
-        {...LINE}
-      />
-      <path d="M7 27.500h34q0 17-17 17T7 27.500z" fill="var(--ink)" />
-      <path
-        d="M15 30.500v9M21.500 30.500v9M15 35h6.500M26 39.500l3.700-9 3.700 9M27.400 36.500h4.600"
-        stroke="var(--paper)"
-        strokeWidth="2.600"
-        {...LINE}
-      />
+      <Head look={look}>
+        <path
+          d="M11 17.500l8 3.500-8 3.500M37 17.500l-8 3.500 8 3.500"
+          stroke="var(--ink)"
+          strokeWidth="3"
+          {...LINE}
+        />
+        <path d="M7 27.500h34q0 17-17 17T7 27.500z" fill="var(--ink)" />
+        <path
+          d="M15 30.500v9M21.500 30.500v9M15 35h6.500M26 39.500l3.700-9 3.700 9M27.400 36.500h4.600"
+          stroke="var(--paper)"
+          strokeWidth="2.600"
+          {...LINE}
+        />
+      </Head>
       {[4, 44].map((x) => (
         <path
           key={x}
@@ -121,10 +141,14 @@ const DRAWINGS: Record<Reaction, ReactNode> = {
       ))}
     </g>
   ),
-  pile: (
+  pile: (look) => (
     <>
       <g stroke="var(--ink)" strokeWidth="2">
-        <rect x="2" y="29" width="44" height="17.500" rx="8.750" fill="var(--turd)" />
+        {look === 'turd' ? (
+          <rect x="2" y="29" width="44" height="17.500" rx="8.750" fill="var(--turd)" />
+        ) : (
+          <ellipse cx="24" cy="34" rx="19" ry="12.500" fill="var(--smiley)" />
+        )}
         <g fill="var(--paper)">
           <rect x="5" y="6" width="19" height="26" rx="3" transform="rotate(-32 14 19)" />
           <rect x="24" y="6" width="19" height="26" rx="3" transform="rotate(32 34 19)" />
@@ -136,7 +160,7 @@ const DRAWINGS: Record<Reaction, ReactNode> = {
       <path d="M20 43.500q4-2.500 8 0" stroke="var(--ink)" strokeWidth="2.200" {...LINE} />
     </>
   ),
-  bomb: (
+  bomb: () => (
     <>
       <path d="M31 14q3-8 9-5" stroke="var(--ink)" strokeWidth="6" {...LINE} />
       <path d="M31 14q3-8 9-5" stroke="var(--paper)" strokeWidth="2.500" {...LINE} />
@@ -167,9 +191,9 @@ const DRAWINGS: Record<Reaction, ReactNode> = {
       />
     </>
   ),
-  blind: (
+  blind: (look) => (
     <>
-      <Body />
+      <Head look={look} />
       <Eyes y={18} r={6.5} look={[0, 2.5]} />
       <rect
         x="7"
@@ -192,7 +216,7 @@ const DRAWINGS: Record<Reaction, ReactNode> = {
       ))}
     </>
   ),
-  pig: (
+  pig: () => (
     <>
       <g fill="var(--pig)" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round">
         <path d="M5 4q10-1 14 8L8 20Q3 12 5 4zM43 4q-10-1-14 8l11 8q5-8 3-16z" />
@@ -215,50 +239,60 @@ const DRAWINGS: Record<Reaction, ReactNode> = {
       </g>
     </>
   ),
-  out: (
+  out: (look) => (
     <>
-      <Body
-        tip={
+      <Head
+        look={look}
+        top={
           <path d="M9 17 7 2l9 6 8-8 8 8 9-6-2 15z" fill="var(--brass)" stroke="var(--brass-ink)" />
         }
-      />
-      <path
-        d="M6 19.500h36v3q0 7-7.500 7-6.500 0-8-6h-5q-1.500 6-8 6-7.500 0-7.500-7z"
-        fill="var(--ink)"
-      />
-      <path d="M11 22.500l3 4M30 22.500l3 4" stroke="var(--paper)" strokeWidth="2" {...LINE} />
-      <path d="M15 36.500q12 6 19-3" stroke="var(--paper)" strokeWidth="3.500" {...LINE} />
+      >
+        <path
+          d="M6 19.500h36v3q0 7-7.500 7-6.500 0-8-6h-5q-1.500 6-8 6-7.500 0-7.500-7z"
+          fill="var(--ink)"
+        />
+        <path d="M11 22.500l3 4M30 22.500l3 4" stroke="var(--paper)" strokeWidth="2" {...LINE} />
+        <path d="M15 36.500q12 6 19-3" stroke="var(--ink)" strokeWidth="3.500" {...LINE} />
+      </Head>
     </>
   ),
-  shithead: (
+  cry: (look) => (
     <>
-      <ellipse
-        cx="24"
-        cy="32"
-        rx="20"
-        ry="15.500"
-        fill="var(--paper)"
-        stroke="var(--ink)"
-        strokeWidth="2"
-      />
-      <g transform="translate(6 -.500) scale(.75 .5)">
-        <Body />
+      {look === 'turd' ? (
+        <>
+          <ellipse
+            cx="24"
+            cy="32"
+            rx="20"
+            ry="15.500"
+            fill="var(--paper)"
+            stroke="var(--ink)"
+            strokeWidth="2"
+          />
+          <g transform="translate(6 -.500) scale(.75 .5)">
+            <Head look="turd" />
+          </g>
+        </>
+      ) : (
+        <Head look={look} />
+      )}
+      <g transform={look === 'turd' ? undefined : 'translate(0 -5)'}>
+        <path d="M10.500 29l8-3M37.500 29l-8-3" stroke="var(--ink)" strokeWidth="2.800" {...LINE} />
+        <circle cx="16" cy="32.500" r="3" fill="var(--ink)" />
+        <circle cx="32" cy="32.500" r="3" fill="var(--ink)" />
+        <path d="M17 42.500q7-6.500 14 0" stroke="var(--ink)" strokeWidth="3.200" {...LINE} />
+        <path
+          d="M36 35q4 4.500 4 7a3.800 3.800 0 0 1-7.600 0q0-2.500 3.600-7z"
+          fill="var(--sky)"
+          stroke="var(--ink)"
+          strokeWidth="1.500"
+        />
       </g>
-      <path d="M10.500 29l8-3M37.500 29l-8-3" stroke="var(--ink)" strokeWidth="2.800" {...LINE} />
-      <circle cx="16" cy="32.500" r="3" fill="var(--ink)" />
-      <circle cx="32" cy="32.500" r="3" fill="var(--ink)" />
-      <path d="M17 42.500q7-6.500 14 0" stroke="var(--ink)" strokeWidth="3.200" {...LINE} />
-      <path
-        d="M36 35q4 4.500 4 7a3.800 3.800 0 0 1-7.600 0q0-2.500 3.600-7z"
-        fill="var(--sky)"
-        stroke="var(--ink)"
-        strokeWidth="1.500"
-      />
     </>
   ),
-  facepalm: (
+  facepalm: (look) => (
     <>
-      <Body />
+      <Head look={look} />
       <path d="M16 40.500q7-5.500 14 0" stroke="var(--ink)" strokeWidth="3.200" {...LINE} />
       <g transform="translate(-3 -4) rotate(-68 30 26)" {...GLOVE}>
         <rect x="14" y="21" width="17" height="6.500" rx="3.250" transform="rotate(42 31 24)" />
@@ -270,18 +304,19 @@ const DRAWINGS: Record<Reaction, ReactNode> = {
       </g>
     </>
   ),
-  slam: (
+  slam: (look) => (
     <>
       <g transform="translate(-1 -1) scale(.8)">
-        <Body />
-        <Eyes y={23} look={[1.5, 1.5]} />
-        <path
-          d="M9 14.500 22 21.500M39 14.500 26 21.500"
-          stroke="var(--ink)"
-          strokeWidth="4.500"
-          {...LINE}
-        />
-        <path d="M10 37q5-4 10 0" stroke="var(--ink)" strokeWidth="3.500" {...LINE} />
+        <Head look={look}>
+          <Eyes y={23} look={[1.5, 1.5]} />
+          <path
+            d="M9 14.500 22 21.500M39 14.500 26 21.500"
+            stroke="var(--ink)"
+            strokeWidth="4.500"
+            {...LINE}
+          />
+          <path d="M10 37q5-4 10 0" stroke="var(--ink)" strokeWidth="3.500" {...LINE} />
+        </Head>
       </g>
       <path
         d="M20 24l6 2 1-7 6 4 5-6 2 7 8-2-3 8 4 6-6 3H18l-3-6 6-3z"
@@ -303,11 +338,23 @@ const DRAWINGS: Record<Reaction, ReactNode> = {
   ),
 };
 
+interface Props {
+  reaction: Reaction;
+  isShithead: boolean;
+}
+
 /** Fills whatever it is put into. The name is up to whoever shows it. */
-export function ReactionArt({ reaction }: { reaction: Reaction }) {
+export function ReactionArt({ reaction, isShithead }: Props) {
+  const look = isShithead ? 'turd' : 'smiley';
   return (
-    <svg viewBox="-1.500 -1.500 51 51" width="100%" height="100%" aria-hidden="true">
-      {DRAWINGS[reaction]}
+    <svg
+      viewBox="-1.500 -1.500 51 51"
+      width="100%"
+      height="100%"
+      aria-hidden="true"
+      data-look={look}
+    >
+      {DRAWINGS[reaction](look)}
     </svg>
   );
 }

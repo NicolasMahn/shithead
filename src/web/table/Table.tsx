@@ -13,7 +13,7 @@ import { Center } from './Center';
 import { FAULT_TEXTS } from './faults';
 import { Hand } from './Hand';
 import { hintFor } from './hint';
-import { nameOf, sortedHand } from './presentation';
+import { isShithead, nameOf, sortedHand } from './presentation';
 import { ReactionPicker } from './Reactions';
 import { RoundOver } from './RoundOver';
 import { Rules } from './Rules';
@@ -165,7 +165,11 @@ export function Table({
           </div>
         )}
         <div className={styles.react}>
-          <ReactionPicker shown={reactions.get(seat)} onPick={onReact} />
+          <ReactionPicker
+            isShithead={isShithead(game, seat)}
+            shown={reactions.get(seat)}
+            onPick={onReact}
+          />
         </div>
         {absent >= 0 && (
           <div className={styles.absent}>

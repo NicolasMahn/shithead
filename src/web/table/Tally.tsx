@@ -1,6 +1,7 @@
 import type { PlayerView } from '../../game/types';
 import type { SeatView } from '../../shared/protocol';
 import type { Reactions } from '../connection';
+import { isShithead } from './presentation';
 import { ReactionBubble } from './Reactions';
 import styles from './sheets.module.css';
 import { Turd } from './Turd';
@@ -25,7 +26,11 @@ export function Tally({ view, seats, reactions }: Props) {
             <span>{occupant?.name}</span>
             {occupant && reaction && (
               <span className={styles.tallied}>
-                <ReactionBubble name={occupant.name} reaction={reaction} />
+                <ReactionBubble
+                  name={occupant.name}
+                  isShithead={isShithead(view, seat)}
+                  reaction={reaction}
+                />
               </span>
             )}
             <span className={styles.losses} role="img" aria-label={`${losses} mal Shithead`}>

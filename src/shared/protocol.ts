@@ -29,7 +29,7 @@ export const REACTIONS = [
   'bomb',
   'blind',
   'pig',
-  'shithead',
+  'cry',
 ] as const;
 export type Reaction = (typeof REACTIONS)[number];
 

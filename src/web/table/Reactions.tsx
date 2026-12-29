@@ -14,10 +14,12 @@ const REACTION_NAMES: Record<Reaction, string> = {
   bomb: 'Bombe',
   blind: 'Blind zittern',
   pig: 'Schwein gehabt',
-  shithead: 'Shithead',
+  cry: 'Heulen',
 };
 
 interface PickerProps {
+  /** Decides how the reactions look, so everybody knows who it is. */
+  isShithead: boolean;
   /** What the player shows right now. The next one has to wait until it is gone. */
   shown?: Reaction | undefined;
   /** Null when they cannot react now. */
@@ -26,7 +28,7 @@ interface PickerProps {
 }
 
 /** One small button. The choice lies over the table only until the next tap, wherever that goes. */
-export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps) {
+export function ReactionPicker({ isShithead, shown, onPick, opensDown = false }: PickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
   const canPick = onPick !== null && !shown;
@@ -59,7 +61,7 @@ export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps
         data-showing={shown !== undefined}
         onClick={() => setIsOpen(!isOpen)}
       >
-        {shown ? <ReactionArt reaction={shown} /> : <Smile size={20} />}
+        {shown ? <ReactionArt reaction={shown} isShithead={isShithead} /> : <Smile size={20} />}
       </button>
       {isOpen && onPick && (
         <div className={styles.choices} data-down={opensDown}>
@@ -73,7 +75,7 @@ export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps
                 setIsOpen(false);
               }}
             >
-              <ReactionArt reaction={reaction} />
+              <ReactionArt reaction={reaction} isShithead={isShithead} />
             </button>
           ))}
         </div>
@@ -84,17 +86,18 @@ export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps
 
 interface BubbleProps {
   name: string;
+  isShithead: boolean;
   reaction: Reaction;
 }
 
-export function ReactionBubble({ name, reaction }: BubbleProps) {
+export function ReactionBubble({ name, isShithead, reaction }: BubbleProps) {
   return (
     <span
       role="status"
       className={styles.bubble}
       aria-label={`${name}: ${REACTION_NAMES[reaction]}`}
     >
-      <ReactionArt reaction={reaction} />
+      <ReactionArt reaction={reaction} isShithead={isShithead} />
     </span>
   );
 }

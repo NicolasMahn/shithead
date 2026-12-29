@@ -6,7 +6,7 @@ import type { PlayerView } from '../../game/types';
 import type { SeatView } from '../../shared/protocol';
 import type { Reactions } from '../connection';
 import { CardBack, SmallCardFace } from './CardFace';
-import { cardName, sortedHand } from './presentation';
+import { cardName, isShithead, sortedHand } from './presentation';
 import { ReactionBubble } from './Reactions';
 import styles from './Seats.module.css';
 import { TableCards } from './TableCards';
@@ -74,7 +74,11 @@ export function Seats({ view, seats, reactions }: Props) {
             </span>
             {reaction && (
               <span className={styles.reaction}>
-                <ReactionBubble name={occupant.name} reaction={reaction} />
+                <ReactionBubble
+                  name={occupant.name}
+                  isShithead={isShithead(view, seat)}
+                  reaction={reaction}
+                />
               </span>
             )}
           </li>
