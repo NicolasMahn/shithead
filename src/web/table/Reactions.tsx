@@ -81,15 +81,13 @@ export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps
 interface BubbleProps {
   name: string;
   reaction: Reaction;
-  isSmall?: boolean;
 }
 
-export function ReactionBubble({ name, reaction, isSmall = false }: BubbleProps) {
+export function ReactionBubble({ name, reaction }: BubbleProps) {
   return (
     <span
       role="status"
       className={styles.bubble}
-      data-small={isSmall}
       aria-label={`${name}: ${REACTION_NAMES[reaction]}`}
     >
       {reaction}

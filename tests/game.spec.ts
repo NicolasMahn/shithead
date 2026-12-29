@@ -131,6 +131,62 @@ test('two players react to each other, also when it is not their turn', async ({
   await context.close();
 });
 
+test('reactions of a full table cover no number, name, open card or pile', async ({ page }) => {
+  let show = () => {};
+  await page.routeWebSocket(/live$/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => server.send(message));
+    server.onMessage((message) => socket.send(message));
+    show = () => {
+      for (const seat of [1, 2, 3, 4, 5]) {
+        socket.send(JSON.stringify({ type: 'reaction', seat, reaction: '😂' }));
+      }
+    };
+  });
+  await sitDown(page, 'sixReactions');
+  const sizes = [
+    [320, 568],
+    [412, 839],
+    [780, 360],
+    [1280, 800],
+  ] as const;
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    show();
+    await expect(page.getByRole('status', { name: /: Lachen$/ })).toHaveCount(5);
+    const covered = await page.evaluate(async () => {
+      await Promise.all(document.getAnimations().map(({ finished }) => finished));
+      const all = (selector: string) => [...document.querySelectorAll(selector)];
+      const bubbles = all('[role="status"][aria-label$=": Lachen"]');
+      const seats = bubbles.map((bubble) => bubble.closest('li'));
+      const kept = [
+        ...all('[data-place="pile"], [data-place="pile"] [data-card], [data-place="stock"]'),
+        ...seats.flatMap((seat) => [
+          ...(seat?.querySelectorAll('[aria-label$="Handkarten"], [data-card]') ?? []),
+          ...(seat?.children[2] ? [seat.children[2]] : []),
+        ]),
+      ];
+      const hits = bubbles.flatMap((bubble) => {
+        const a = bubble.getBoundingClientRect();
+        const isCut = a.top < 0 || a.left < 0 || a.right > innerWidth;
+        return [
+          ...(isCut ? ['cut off'] : []),
+          ...kept.flatMap((element) => {
+            const b = element.getBoundingClientRect();
+            const isHit =
+              Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+              Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+            return isHit ? [element.getAttribute('aria-label') ?? element.textContent] : [];
+          }),
+        ];
+      });
+      return { checked: kept.length, hits };
+    });
+    // Pile, its card and the stock, and for each of five players a number, three cards and a name.
+    expect(covered, `at ${width} × ${height}`).toEqual({ checked: 28, hits: [] });
+  }
+});
+
 test('the reactions stay open for a look, and a tap on a card puts them away', async ({ page }) => {
   await sitDown(page, 'reactions');
   await button(page, 'Reagieren').click();

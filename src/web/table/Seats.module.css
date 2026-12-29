@@ -106,19 +106,21 @@
   color: var(--brass-ink);
 }
 
-.seat[data-active='true'] .held {
+.seat[data-active='true'] .held,
+.seat[data-active='true'] .reaction {
   transform: translateY(-3px);
 }
 
-/* Below the name, where it says whose it is and covers no cards of theirs. */
+/* Over the backs of the hand, down to the number. Everything else here matters for the next move. */
 .reaction {
   position: absolute;
-  /* It hangs down over the middle of the table. */
-  z-index: 6;
-  top: calc(100% + 6px);
+  --bubble: 26px;
+  z-index: 2;
+  top: -7px;
   left: 50%;
   translate: -50%;
   pointer-events: none;
+  transition: transform 0.2s;
 }
 
 /* Whoever is out still has something to say. */
@@ -148,6 +150,10 @@
   .seat > .held {
     --card: 30px;
     height: 61px;
+  }
+
+  .reaction {
+    --bubble: 32px;
   }
 
   .count {

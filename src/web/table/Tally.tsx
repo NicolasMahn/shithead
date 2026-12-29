@@ -25,7 +25,7 @@ export function Tally({ view, seats, reactions }: Props) {
             <span>{occupant?.name}</span>
             {occupant && reaction && (
               <span className={styles.tallied}>
-                <ReactionBubble name={occupant.name} reaction={reaction} isSmall />
+                <ReactionBubble name={occupant.name} reaction={reaction} />
               </span>
             )}
             <span className={styles.losses} role="img" aria-label={`${losses} mal Shithead`}>

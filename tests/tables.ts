@@ -17,6 +17,7 @@ export const TABLES = {
   lostAnswer: 'RRRR',
   lostLeave: 'SSSS',
   reactions: 'TTTT',
+  sixReactions: 'VVVV',
   stuck: 'DDDD',
   burn: 'FFFF',
   throwIn: 'GGGG',
@@ -47,6 +48,20 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   lostAnswer: turn,
   lostLeave: turn,
   reactions: turn,
+  sixReactions: () =>
+    table({
+      players: [
+        '8c Jd Js|5s 10d Qh|6c 6d 6h',
+        '5c 8h Jh|Kd 2s Ah|7c 7d 7h',
+        '7s 8s 9s|Ks 2d As|3c 3d 3h',
+        '7s 8s 9s|Ks 2d As|3c 3d 3h',
+        '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
+        '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
+      ],
+      pile: '4h',
+      status: { phase: 'play', turn: 1 },
+      stock: 12,
+    }),
   stuck: () =>
     table({
       players: ['5d 6s 8c|5s 10d Qh|6c 6d 6h', '5c 8h Jh|Kd 2s Ah|7c 7d 7h', '7s 8s|Ks 2d As'],
@@ -92,8 +107,8 @@ export function saveTable(directory: string, code: string, game: Game, absent?: 
 export function prepareTables(directory: string): void {
   for (const prefix of Object.values(BROWSERS)) {
     for (const [name, code] of Object.entries(TABLES)) {
-      // A bot would not wait until the test has thrown its cards in.
-      const absent = name === 'throwIn' ? 1 : undefined;
+      // A bot would not wait until the test is done.
+      const absent = name === 'throwIn' || name === 'sixReactions' ? 1 : undefined;
       saveTable(directory, prefix + code, GAMES[name as keyof typeof TABLES](), absent);
     }
   }

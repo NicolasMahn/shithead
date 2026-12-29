@@ -48,22 +48,17 @@
 }
 
 .bubble {
+  --size: var(--bubble, 30px);
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  width: var(--size);
+  height: var(--size);
   border-radius: 50%;
   background: var(--paper);
-  box-shadow: var(--shadow-raised);
-  font-size: 30px;
+  box-shadow: var(--shadow-card);
+  font-size: calc(var(--size) * 0.66);
   line-height: 1;
   animation: pop 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-
-.bubble[data-small='true'] {
-  width: 30px;
-  height: 30px;
-  font-size: 19px;
 }
 
 @keyframes pop {
