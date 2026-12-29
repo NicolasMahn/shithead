@@ -40,7 +40,6 @@ npm run dev        # http://127.0.0.1:5200
 npm run check      # types, lint, formatting
 npm test           # rules, whole games between bots, how strong they are, and the server over real connections
 npm run test:e2e   # the interface in a browser
-npm run deploy     # checks, builds, ships, and confirms the new version answers
 ```
 
-`npm run deploy` needs access to the Hetzner server and a clean working tree. The game shares the web server with other sites and costs nothing extra. Its address is one small file in the [devops](https://github.com/NicolasMahn/devops) repository, which owns that server's Caddy.
+Every merge to `main` goes live once its checks have passed. `gh workflow run CI --ref <branch>` puts a branch live to try it there, until the next merge. The game shares the web server with other sites and costs nothing extra. Its address is one small file in the [devops](https://github.com/NicolasMahn/devops) repository, which owns that server's Caddy.
