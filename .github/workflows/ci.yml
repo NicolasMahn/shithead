@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # A deploy that has started must finish.
+  # Whatever goes live waits in one line, so an older version never lands on top of a newer one.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
