@@ -17,6 +17,7 @@ export const TABLES = {
   lostAnswer: 'XXXX',
   lostLeave: 'SSSS',
   reactions: 'ZZZZ',
+  sleeping: 'DDDG',
   sixReactions: 'DDDC',
   bomb: 'RRRR',
   together: 'PPPP',
@@ -31,6 +32,12 @@ export const TABLES = {
   lastCard: 'KKKK',
   watching: 'NNNN',
 } as const;
+
+/** The longest text about a move, as the only thing that happened so far. */
+function withLongEvent(game: Game): Game {
+  const card = game.round.pile[0] ?? null;
+  return { ...game, round: { ...game.round, events: [{ id: 1, type: 'began', seat: 5, card }] } };
+}
 
 const turn = () =>
   table({
@@ -54,20 +61,23 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   lostAnswer: turn,
   lostLeave: turn,
   reactions: turn,
+  sleeping: turn,
   sixReactions: () =>
-    table({
-      players: [
-        '8c Jd Js|5s 10d Qh|6c 6d 6h',
-        '5c 8h Jh|Kd 2s Ah|7c 7d 7h',
-        '7s 8s 9s|Ks 2d As|3c 3d 3h',
-        '7s 8s 9s|Ks 2d As|3c 3d 3h',
-        '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
-        '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
-      ],
-      pile: '4h',
-      status: { phase: 'play', turn: 1 },
-      stock: 12,
-    }),
+    withLongEvent(
+      table({
+        players: [
+          '8c Jd Js|5s 10d Qh|6c 6d 6h',
+          '5c 8h Jh|Kd 2s Ah|7c 7d 7h',
+          '7s 8s 9s|Ks 2d As|3c 3d 3h',
+          '7s 8s 9s|Ks 2d As|3c 3d 3h',
+          '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
+          '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
+        ],
+        pile: '4h',
+        status: { phase: 'play', turn: 1 },
+        stock: 12,
+      }),
+    ),
   bomb: () =>
     table({
       players: ['5c 5d 5h 5s 9c|10d Qh|6c 6d 6h', '8c 8h Jh|2s Ah|7c 7d 7h'],
@@ -116,19 +126,21 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   blind: () => table({ players: ['||6c', '5c 8h Jh|Kd 2s Ah|7c 7d 7h'], pile: '9c Qc' }),
   lastCard: () => table({ players: ['Kc', '5c 8h Jh'], pile: '9c Qc' }),
   sixWatching: () =>
-    table({
-      players: [
-        '',
-        '5c 8h Jh|Kd 2s Ah|7c 7d 7h',
-        '7s 8s 9s 10s Js|Ks 2d As|3c 3d 3h',
-        '7s|Ks 2d As|3c 3d 3h',
-        '|4c 4d 4s|Qc Qd Qs',
-        '9c 9d 9h 9c 9d 9h 5h|4c 4d 4s|Qc Qd Qs',
-      ],
-      pile: '4h',
-      status: { phase: 'play', turn: 1 },
-      stock: 12,
-    }),
+    withLongEvent(
+      table({
+        players: [
+          '',
+          '5c 8h Jh|Kd 2s Ah|7c 7d 7h',
+          '7s 8s 9s 10s Js|Ks 2d As|3c 3d 3h',
+          '7s|Ks 2d As|3c 3d 3h',
+          '|4c 4d 4s|Qc Qd Qs',
+          '9c 9d 9h 9c 9d 9h 5h|4c 4d 4s|Qc Qd Qs',
+        ],
+        pile: '4h',
+        status: { phase: 'play', turn: 1 },
+        stock: 12,
+      }),
+    ),
   watching: () =>
     table({
       players: ['', '5c 8h Jh|Kd 2s Ah|7c 7d 7h', '|Ks|10h As'],

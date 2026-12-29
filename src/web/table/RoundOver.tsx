@@ -51,10 +51,6 @@ export function RoundOver({
     <Sheet label="Ergebnis der Runde">
       <div className={styles.result}>
         {isStruggling && <BadConnection />}
-        <div className={styles.react}>
-          {/* The tally already shows the player's own reaction. */}
-          <ReactionPicker onPick={reactions.has(room.seat) ? null : onReact} opensDown />
-        </div>
         <span className={styles.trophy}>
           <Turd size={92} />
         </span>
@@ -74,6 +70,11 @@ export function RoundOver({
         <Button disabled={isWaiting} onClick={() => send({ type: 'leave' })}>
           Tisch verlassen
         </Button>
+        {/* Last, because a sheet puts the focus on its first button. */}
+        <div className={styles.react}>
+          {/* The tally already shows the player's own reaction. */}
+          <ReactionPicker onPick={reactions.has(room.seat) ? null : onReact} opensDown />
+        </div>
       </div>
     </Sheet>
   );

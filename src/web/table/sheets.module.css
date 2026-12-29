@@ -49,7 +49,6 @@
 .tally li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   min-height: 38px;
   border-bottom: 1px solid var(--felt-line);
 }
@@ -59,15 +58,12 @@
   font-weight: 650;
 }
 
-.tally li > :first-child {
-  margin-right: auto;
-}
-
 .tallied {
-  margin-right: 12px;
+  margin-left: 8px;
 }
 
 .losses {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 3px;

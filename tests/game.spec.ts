@@ -132,10 +132,10 @@ test('two players react to each other, also when it is not their turn', async ({
 });
 
 for (const { who, table, checked } of [
-  // Pile, its card and the stock, and for each of five players a number, three cards and a name.
-  { who: 'for those who play', table: 'sixReactions', checked: 28 },
+  // Pile, its card, the stock and the card in the text, and for each of five players a number, three cards and a name.
+  { who: 'for those who play', table: 'sixReactions', checked: 29 },
   // No numbers, but 16 cards in hands and 15 face down.
-  { who: 'for those who are out and see all cards', table: 'sixWatching', checked: 54 },
+  { who: 'for those who are out and see all cards', table: 'sixWatching', checked: 55 },
 ] as const) {
   test(`reactions of a full table cover nothing that counts, ${who}`, async ({ page }) => {
     let show = () => {};
@@ -154,6 +154,7 @@ for (const { who, table, checked } of [
       [320, 568],
       [412, 839],
       [780, 360],
+      [667, 300],
       [1280, 800],
     ] as const;
     for (const [width, height] of sizes) {
@@ -171,12 +172,13 @@ for (const { who, table, checked } of [
         const seats = bubbles.map((bubble) => bubble.closest('li'));
         const kept = [
           ...all('[data-place="pile"], [data-place="pile"] [data-card], [data-place="stock"]'),
+          ...all('[data-latest="true"] > span'),
           ...seats.flatMap((seat) => [
             ...(seat?.querySelectorAll('[aria-label$="Handkarten"], [data-card]') ?? []),
             ...(seat?.children[2] ? [seat.children[2]] : []),
           ]),
         ];
-        const hits = bubbles.flatMap((bubble) => {
+        const hits = [...bubbles, ...all('[aria-label="Reagieren"]')].flatMap((bubble) => {
           const a = bubble.getBoundingClientRect();
           const isCut = a.top < 0 || a.left < 0 || a.right > innerWidth;
           return [
@@ -199,6 +201,21 @@ for (const { who, table, checked } of [
     }
   });
 }
+
+test('a reaction is gone after the phone slept, also when its clock stood still', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await sitDown(page, 'sleeping');
+  await button(page, 'Reagieren').click();
+  await button(page, 'Lachen').click();
+  await expect(button(page, 'Reagieren')).toHaveText('😂');
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  // What the browser says when the phone is unlocked.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(button(page, 'Reagieren')).toBeEnabled();
+  await expect(button(page, 'Reagieren')).toHaveText('');
+});
 
 test('the reactions stay open for a look, and a tap on a card puts them away', async ({ page }) => {
   await sitDown(page, 'reactions');
@@ -530,6 +547,7 @@ test('the last one with cards is the shithead, also in the next round', async ({
   expect(await result.isVisible()).toBe(false);
   await expect(result).toContainText('Erna ist der Shithead!');
   await expect(result.getByLabel('1 mal Shithead')).toBeVisible();
+  await expect(result.getByRole('button', { name: 'Noch eine Runde' })).toBeFocused();
   await result.getByRole('button', { name: 'Reagieren' }).click();
   await result.getByRole('button', { name: 'Feiern' }).click();
   await expect(result.getByRole('status', { name: 'Nicolas: Feiern' })).toBeVisible();

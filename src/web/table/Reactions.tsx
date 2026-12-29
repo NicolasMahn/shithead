@@ -27,6 +27,7 @@ export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps
   const [isOpen, setIsOpen] = useState(false);
   const picker = useRef<HTMLDivElement>(null);
   const canPick = onPick !== null && !shown;
+  if (isOpen && !canPick) setIsOpen(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -50,14 +51,14 @@ export function ReactionPicker({ shown, onPick, opensDown = false }: PickerProps
         type="button"
         className={styles.trigger}
         aria-label="Reagieren"
-        aria-expanded={isOpen && canPick}
+        aria-expanded={isOpen}
         disabled={!canPick}
         data-showing={shown !== undefined}
         onClick={() => setIsOpen(!isOpen)}
       >
         {shown ?? <Smile size={20} />}
       </button>
-      {isOpen && canPick && (
+      {isOpen && onPick && (
         <div className={styles.choices} data-down={opensDown}>
           {REACTIONS.map((reaction) => (
             <button

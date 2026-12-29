@@ -127,7 +127,8 @@ export class RoomConnection {
   #connect(): void {
     const socket = new WebSocket(this.#url);
     this.#socket = socket;
-    this.#update({ status: 'connecting' });
+    // A phone that slept also stopped the clock that hides reactions.
+    this.#update({ status: 'connecting', reactions: new Map() });
     this.#next(CONNECT_MS, this.#reconnect);
     socket.onopen = () => {
       if (this.#socket === socket) this.#transmit({ type: 'hello', token: this.#token });
@@ -159,6 +160,8 @@ export class RoomConnection {
   }
 
   #receive(message: ServerMessage): void {
+    // It says nothing about a wish, so it must not put off asking again.
+    if (message.type === 'reaction') return this.#showReaction(message.seat, message.reaction);
     this.#retries = 0;
     this.#next(QUIET_MS, () => this.#transmit({ type: 'ping' }));
     switch (message.type) {
@@ -166,8 +169,6 @@ export class RoomConnection {
         return;
       case 'refused':
         return this.#update({ refusal: message.reason, wish: null });
-      case 'reaction':
-        return this.#showReaction(message.seat, message.reaction);
       case 'room':
         return this.#show(message.room);
     }
