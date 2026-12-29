@@ -313,6 +313,30 @@ test('a 10 burns the pile where everybody can see it', async ({ page }) => {
   await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
 });
 
+test('a bomb goes on everything', async ({ page }) => {
+  await sitDown(page, 'bomb');
+  await expect(hint(page)).toHaveText('Du bist dran. König oder höher, oder deine Bombe.');
+  await tap(page, 'Kreuz 5', 'Karo 5', 'Herz 5');
+  await expect(hint(page)).toHaveText('Das geht nur als Bombe aus vier gleichen.');
+  await tap(page, 'Pik 5');
+  await Promise.all([
+    glimpse(page, 'Bombe! Der Stapel verbrennt.'),
+    button(page, 'Bombe werfen').click(),
+  ]);
+  await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+});
+
+test('the last card in hand goes together with the same one on the table', async ({ page }) => {
+  await sitDown(page, 'together');
+  await tap(page, 'Herz 9');
+  await expect(hint(page)).toHaveText('Spiel zuerst deine Handkarten.');
+  await tap(page, 'Kreuz 9');
+  await Promise.all([
+    glimpse(page, 'Stapel mit 3 Karten, oben liegt'),
+    button(page, 'Legen').click(),
+  ]);
+});
+
 test('four of a kind can be completed out of turn', async ({ page }) => {
   await sitDown(page, 'throwIn');
   await expect(hint(page)).toHaveText('Du kannst reinwerfen!');
@@ -321,6 +345,36 @@ test('four of a kind can be completed out of turn', async ({ page }) => {
   await tap(page, 'Herz 9');
   await button(page, 'Reinwerfen').click();
   await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+});
+
+test('only the open card that completes the bomb can be thrown in with a full hand', async ({
+  page,
+}) => {
+  await sitDown(page, 'openThrowIn');
+  await expect(hint(page)).toHaveText('Du kannst reinwerfen!');
+  await expect(button(page, 'Karo 10')).toBeDisabled();
+  await tap(page, 'Herz 9');
+  await button(page, 'Reinwerfen').click();
+  await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+  await expect(button(page, 'Herz 9')).toBeHidden();
+  await expect(button(page, 'Verdeckte Karte 2')).toBeDisabled();
+  await expect(dock(page).getByRole('group', { name: 'Hand' }).getByRole('button')).toHaveCount(3);
+  await expect(page.getByLabel('Noch 12 Karten im Nachziehstapel')).toBeVisible();
+});
+
+test('a bomb can start with an open card and finish with cards in hand', async ({ page }) => {
+  await sitDown(page, 'mixedBomb');
+  await expect(hint(page)).toHaveText('Du bist dran. Ein Ass oder deine Bombe.');
+  await tap(page, 'Herz 5', 'Pik 5', 'Kreuz 5');
+  await expect(button(page, 'Legen')).toBeDisabled();
+  await expect(hint(page)).toHaveText('Das geht nur als Bombe aus vier gleichen.');
+  await tap(page, 'Karo 5');
+  await button(page, 'Bombe werfen').click();
+  await expect(hint(page)).toHaveText('Du bist dran. Alles passt.');
+  await expect(button(page, 'Herz 5')).toBeHidden();
+  await expect(button(page, 'Pik 5')).toBeHidden();
+  await expect(button(page, 'Karo 6')).toBeVisible();
+  await expect(page.getByLabel('Noch 10 Karten im Nachziehstapel')).toBeVisible();
 });
 
 test('the open cards are played from the table', async ({ page }) => {
@@ -344,6 +398,9 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await tap(page, 'Kreuz König');
   await button(page, 'Legen').click();
   const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
+  // The result covers the pile, so the card that ended the round has to be seen before it.
+  await expect(pile(page, /oben liegt Kreuz König/)).toBeInViewport();
+  expect(await result.isVisible()).toBe(false);
   await expect(result).toContainText('Erna ist der Shithead!');
   await expect(result.getByLabel('1 mal Shithead')).toBeVisible();
   // Browsers let nobody keep a dialog open against repeated Escape or Back. The game needs an answer.
@@ -352,4 +409,13 @@ test('the last one with cards is the shithead, also in the next round', async ({
   await expect(result).toBeHidden();
   await expect(page.getByLabel('Shithead der letzten Runde')).toBeVisible();
   await expect(button(page, 'Fertig getauscht')).toBeEnabled();
+});
+
+test('whoever is out sees what the others hold and have face down', async ({ page }) => {
+  await sitDown(page, 'watching');
+  const erna = page.getByRole('listitem', { name: 'Erna' });
+  for (const card of ['Kreuz 5', 'Herz Bube', 'Karo König', 'Verdeckt: Herz 7'])
+    await expect(erna.getByRole('img', { name: card, exact: true })).toBeVisible();
+  const ben = page.getByRole('listitem', { name: 'Ben' });
+  await expect(ben.getByRole('img', { name: 'Verdeckt: Pik Ass' })).toBeVisible();
 });

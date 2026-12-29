@@ -14,14 +14,19 @@ export const TABLES = {
   turnAgain: 'LLLL',
   reconnect: 'MMMM',
   lostMove: 'QQQQ',
-  lostAnswer: 'RRRR',
+  lostAnswer: 'XXXX',
   lostLeave: 'SSSS',
+  bomb: 'RRRR',
+  together: 'PPPP',
   stuck: 'DDDD',
   burn: 'FFFF',
   throwIn: 'GGGG',
+  openThrowIn: 'TTTT',
+  mixedBomb: 'VVVV',
   open: 'HHHH',
   blind: 'JJJJ',
   lastCard: 'KKKK',
+  watching: 'NNNN',
 } as const;
 
 const turn = () =>
@@ -45,6 +50,14 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   lostMove: turn,
   lostAnswer: turn,
   lostLeave: turn,
+  bomb: () =>
+    table({
+      players: ['5c 5d 5h 5s 9c|10d Qh|6c 6d 6h', '8c 8h Jh|2s Ah|7c 7d 7h'],
+      pile: '6s Kd',
+      stock: 12,
+    }),
+  together: () =>
+    table({ players: ['9c|9h Kc 4d|6c 6d 6h', '5c 8h Jh|2s Ah|7c 7d 7h'], pile: '6s' }),
   stuck: () =>
     table({
       players: ['5d 6s 8c|5s 10d Qh|6c 6d 6h', '5c 8h Jh|Kd 2s Ah|7c 7d 7h', '7s 8s|Ks 2d As'],
@@ -64,6 +77,19 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
       status: { phase: 'play', turn: 1 },
       stock: 12,
     }),
+  openThrowIn: () =>
+    table({
+      players: ['5d 6d 8d|5s 9h 10d|6c 6s 6h', '5c 8h Jh|Kd 2s Ah|7c 7d 7h'],
+      pile: '4c 9c 9d 9s',
+      status: { phase: 'play', turn: 1 },
+      stock: 12,
+    }),
+  mixedBomb: () =>
+    table({
+      players: ['5c 5d 6d|5h 10d 5s|6c 6s 6h', '8c 8h Jh|Kd 2s Ah|7c 7d 7h'],
+      pile: 'Ac',
+      stock: 12,
+    }),
   open: () =>
     table({
       players: ['|5s Kc Qh|6c 6d 6h', '5c 8h Jh|Kd 2s Ah|7c 7d 7h'],
@@ -71,6 +97,12 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
     }),
   blind: () => table({ players: ['||6c', '5c 8h Jh|Kd 2s Ah|7c 7d 7h'], pile: '9c Qc' }),
   lastCard: () => table({ players: ['Kc', '5c 8h Jh'], pile: '9c Qc' }),
+  watching: () =>
+    table({
+      players: ['', '5c 8h Jh|Kd 2s Ah|7c 7d 7h', '|Ks|10h As'],
+      pile: '9c Qc',
+      status: { phase: 'play', turn: 1 },
+    }),
 };
 
 /** Saves a table the way the server does. The person's token is the table's code. */
@@ -90,9 +122,11 @@ export function saveTable(directory: string, code: string, game: Game, absent?: 
 export function prepareTables(directory: string): void {
   for (const prefix of Object.values(BROWSERS)) {
     for (const [name, code] of Object.entries(TABLES)) {
-      // A bot would not wait until the test has thrown its cards in.
-      const absent = name === 'throwIn' ? 1 : undefined;
-      saveTable(directory, prefix + code, GAMES[name as keyof typeof TABLES](), absent);
+      // A bot would not wait until the test is done.
+      const game = GAMES[name as keyof typeof TABLES]();
+      const { status } = game.round;
+      const absent = status.phase === 'play' && status.turn !== 0 ? status.turn : undefined;
+      saveTable(directory, prefix + code, game, absent);
     }
   }
 }
