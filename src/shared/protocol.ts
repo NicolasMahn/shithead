@@ -18,6 +18,24 @@ export type Wish =
   /** The player is unknown afterwards, so this ends the connection. */
   | { type: 'leave' };
 
+/** What people say to each other over this game. The browser knows how each one looks. */
+export const REACTIONS = [
+  'grrr',
+  'haha',
+  'facepalm',
+  'slam',
+  'out',
+  'pile',
+  'bomb',
+  'blind',
+  'pig',
+  'cry',
+] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+/** How long a reaction is shown. A player gets one at a time, so this is also how often they may. */
+export const REACTION_MS = 2500;
+
 /** A connection says `hello` first. Everything after that comes from the player it named. */
 export type ClientMessage =
   | { type: 'hello'; token: string }
@@ -26,6 +44,8 @@ export type ClientMessage =
    * after the next one, so the server deals with each number once and in order.
    */
   | { type: 'wish'; number: number; wish: Wish }
+  /** Only worth something now, so it has no number and is never sent again. */
+  | { type: 'react'; reaction: Reaction }
   /** Asks for a `pong`. Pages cannot see the pings that browsers answer on their own. */
   | { type: 'ping' };
 
@@ -35,6 +55,8 @@ export type RoomFault =
 export type ServerMessage =
   | { type: 'room'; room: RoomView }
   | { type: 'refused'; reason: Fault | RoomFault }
+  /** Not part of the room, so whoever connects later never sees it. */
+  | { type: 'reaction'; seat: Seat; reaction: Reaction }
   | { type: 'pong' };
 
 export interface SeatView {

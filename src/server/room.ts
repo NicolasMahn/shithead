@@ -6,13 +6,15 @@ import { seatsOf, type Seat, type TableOptions } from '../game/options';
 import { runOf } from '../game/rules';
 import type { Action, Game } from '../game/types';
 import { viewFor } from '../game/view';
-import type {
-  RoomFault,
-  RoomInvitation,
-  RoomView,
-  SeatView,
-  ServerMessage,
-  Wish,
+import {
+  REACTION_MS,
+  type Reaction,
+  type RoomFault,
+  type RoomInvitation,
+  type RoomView,
+  type SeatView,
+  type ServerMessage,
+  type Wish,
 } from '../shared/protocol';
 
 interface Human {
@@ -103,6 +105,8 @@ export class Room {
   /** Who is here, by token. Somebody who is only just connecting is here without a connection. */
   readonly #connections = new Map<string, Set<Send>>();
   readonly #absences = new Map<string, NodeJS.Timeout>();
+  /** When somebody in each seat last reacted. */
+  readonly #reactedAt: number[] = [];
   /** What happens on its own next. */
   #next: { step: Step; move: number; timer: NodeJS.Timeout } | null = null;
   #isClosed = false;
@@ -216,6 +220,20 @@ export class Room {
         break;
     }
     this.#changed();
+  }
+
+  /** Shows a reaction to everybody who is here now. It leaves no trace in the table's state. */
+  react(token: string, from: Send, reaction: Reaction): void {
+    const seat = this.#seatOf(token);
+    if (seat === null || !this.#state.game) return;
+    // What was stuck in a dead connection arrives after the player is back on a newer one.
+    if ([...(this.#connections.get(token) ?? [])].at(-1) !== from) return;
+    const now = Date.now();
+    if (now - (this.#reactedAt[seat] ?? 0) < REACTION_MS) return;
+    this.#reactedAt[seat] = now;
+    for (const connections of this.#connections.values()) {
+      for (const send of connections) send({ type: 'reaction', seat, reaction });
+    }
   }
 
   /** Ends the table's activity. Connections that end later no longer change it. */

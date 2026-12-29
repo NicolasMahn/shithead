@@ -126,6 +126,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           return;
         }
         if (!room || !player) return socket.close(CLOSE_UNKNOWN);
+        if (message.type === 'react') return room.react(player.token, send, message.reaction);
         room.handle(player.token, message.number, message.wish);
         if (!room.knows(player.token)) socket.close(CLOSE_UNKNOWN);
       } catch (error) {

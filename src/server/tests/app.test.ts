@@ -11,7 +11,14 @@ import { RuleError } from '../../game/engine';
 import { DEFAULT_OPTIONS, type TableOptions } from '../../game/options';
 import { codesOf, id, playing, table } from '../../game/tests/testing';
 import type { Action } from '../../game/types';
-import { CLOSE_UNKNOWN, type RoomView, type ServerMessage, type Wish } from '../../shared/protocol';
+import {
+  CLOSE_UNKNOWN,
+  REACTION_MS,
+  type Reaction,
+  type RoomView,
+  type ServerMessage,
+  type Wish,
+} from '../../shared/protocol';
 import { buildApp } from '../app';
 import { newRoomState, Room } from '../room';
 
@@ -58,6 +65,7 @@ class Client {
   number = 0;
   room: RoomView | null = null;
   refusals: string[] = [];
+  reactions: { seat: number; reaction: Reaction }[] = [];
   onRoom: (room: RoomView) => void = () => {};
   #waiting: { until: () => boolean; resolve: () => void }[] = [];
 
@@ -68,6 +76,9 @@ class Client {
       const message = JSON.parse(data.toString()) as ServerMessage;
       if (message.type === 'room') this.room = message.room;
       if (message.type === 'refused') this.refusals.push(message.reason);
+      if (message.type === 'reaction') {
+        this.reactions.push({ seat: message.seat, reaction: message.reaction });
+      }
       if (this.room && message.type === 'room') this.onRoom(this.room);
       this.#waiting = this.#waiting.filter(({ until, resolve }) => {
         if (!until()) return true;
@@ -88,6 +99,10 @@ class Client {
   send(wish: Wish) {
     this.number += 1;
     this.socket.send(JSON.stringify({ type: 'wish', number: this.number, wish }));
+  }
+
+  react(reaction: string, claims: object = {}) {
+    this.socket.send(JSON.stringify({ type: 'react', reaction, ...claims }));
   }
 
   play(action: Action) {
@@ -336,6 +351,104 @@ test('moves against the rules, or on a pile that has changed, are answered with 
   anna.send({ type: 'play', round: 1, move: 7, action: { type: 'ready' } });
   await waitFor(() => anna.refusals.length > 1);
   assert.deepEqual(anna.refusals, ['stillSwapping', 'tooLate']);
+});
+
+test('everybody at the table sees a reaction and who it is from, and nobody at another table', async () => {
+  const { code, tokens, clients } = await open({ players: 2 }, 'Anna', 'Ben');
+  const other = await open({ players: 2 }, 'Cleo', 'Dora');
+  const [anna, ben] = clients;
+  const [cleo, dora] = other.clients;
+  assert.ok(anna && ben && cleo && dora);
+  for (const host of [anna, cleo]) host.send({ type: 'start' });
+  await Promise.all(
+    [...clients, ...other.clients].map((client) => client.when(({ room }) => room?.game != null)),
+  );
+  const before = structuredClone(anna.room);
+
+  // The server knows who sent it and where they sit, whatever the message claims.
+  ben.react('haha', { seat: first, code: other.code });
+  await Promise.all(clients.map((client) => client.when(({ reactions }) => reactions.length > 0)));
+  anna.react('grrr');
+  await Promise.all(clients.map((client) => client.when(({ reactions }) => reactions.length > 1)));
+  for (const client of clients) {
+    assert.deepEqual(client.reactions, [
+      { seat: second, reaction: 'haha' },
+      { seat: first, reaction: 'grrr' },
+    ]);
+  }
+
+  // The first thing the other table hears of is its own.
+  dora.react('pig');
+  await cleo.when(({ reactions }) => reactions.length > 0);
+  assert.deepEqual(cleo.reactions, [{ seat: second, reaction: 'pig' }]);
+
+  await ben.close();
+  const back = new Client(code, tokens[second] ?? '');
+  await back.when(({ room }) => room !== null);
+  // Whatever the server had sent before this answer would be here by now.
+  back.send({ type: 'standIn', seat: first });
+  await back.when(({ refusals }) => refusals.length > 0);
+  assert.deepEqual(back.reactions, []);
+  assert.deepEqual(back.room?.game?.move, before?.game?.move);
+  assert.deepEqual(anna.room?.game, before?.game);
+});
+
+test('only the reactions on offer are passed on', async () => {
+  const { clients } = await open({ players: 2 }, 'Anna', 'Ben');
+  const [anna] = clients;
+  assert.ok(anna);
+  const closed = new Promise<number>((resolve) => anna.socket.once('close', resolve));
+  anna.react('Hallo');
+  assert.equal(await closed, 1008);
+});
+
+test('reactions are limited for each player, not saved, and ignored from a connection left behind', () => {
+  mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  try {
+    const game = table({ players: ['4c 9h', '5c'], status: { phase: 'play', turn: 0 } });
+    const seats = ['anna', 'ben'].map((token) => {
+      return { kind: 'human' as const, name: token, token, standIn: false };
+    });
+    let saved = 0;
+    const room = new Room(
+      { ...newRoomState('BBBBB', game.options), seats, game },
+      { botDelayMs: 0, absentAfterMs: 0, onChange: () => saved++ },
+    );
+    const seen: string[] = [];
+    const anna = (message: ServerMessage) => {
+      if (message.type === 'reaction') seen.push(`${message.seat} ${message.reaction}`);
+    };
+    const ben = () => {};
+    room.connect('anna', anna);
+    room.connect('ben', ben);
+    const savedBefore = saved;
+
+    room.react('ben', ben, 'haha');
+    room.react('ben', ben, 'bomb');
+    room.react('anna', anna, 'slam');
+    assert.deepEqual(seen, ['1 haha', '0 slam']);
+    mock.timers.tick(REACTION_MS - 1);
+    room.react('ben', ben, 'bomb');
+    assert.equal(seen.length, 2);
+    mock.timers.tick(1);
+    room.react('ben', ben, 'bomb');
+    assert.equal(seen.at(-1), '1 bomb');
+
+    mock.timers.tick(REACTION_MS);
+    const benAgain = () => {};
+    room.connect('ben', benAgain);
+    const savedAfterConnecting = saved;
+    room.react('ben', ben, 'pile');
+    assert.equal(seen.length, 3);
+    room.react('ben', benAgain, 'pig');
+    assert.equal(seen.at(-1), '1 pig');
+
+    assert.equal(savedAfterConnecting - savedBefore, 1);
+    assert.equal(saved, savedAfterConnecting);
+    room.close();
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('the table chooses how good its bots are', async () => {

@@ -20,6 +20,13 @@
   gap: 14px;
 }
 
+.react {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 1;
+}
+
 .headline {
   font-size: 28px;
   font-weight: 750;
@@ -42,7 +49,6 @@
 .tally li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   min-height: 38px;
   border-bottom: 1px solid var(--felt-line);
 }
@@ -52,7 +58,12 @@
   font-weight: 650;
 }
 
+.tallied {
+  margin-left: 8px;
+}
+
 .losses {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 3px;

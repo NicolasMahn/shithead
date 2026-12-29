@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import type { Card } from '../../game/cards';
 import { faultOf, isBomb, openCardsOf, playableCards, sourceOf } from '../../game/rules';
 import type { Action, PlayerView } from '../../game/types';
-import type { RoomView, ServerMessage, Wish } from '../../shared/protocol';
+import type { Reaction, RoomView, ServerMessage, Wish } from '../../shared/protocol';
+import type { Reactions } from '../connection';
 import { BadConnection, StatusLine } from '../ui/BadConnection';
 import { BotLevelPicker } from '../ui/BotLevelPicker';
 import { Button } from '../ui/Button';
@@ -12,7 +13,8 @@ import { Center } from './Center';
 import { FAULT_TEXTS } from './faults';
 import { Hand } from './Hand';
 import { hintFor } from './hint';
-import { nameOf, sortedHand } from './presentation';
+import { isShithead, nameOf, sortedHand } from './presentation';
+import { ReactionPicker } from './Reactions';
 import { RoundOver } from './RoundOver';
 import { Rules } from './Rules';
 import { Seats } from './Seats';
@@ -28,6 +30,9 @@ interface Props {
   wish: Wish | null;
   send: (wish: Wish) => void;
   isStruggling: boolean;
+  reactions: Reactions;
+  /** Null without a connection. */
+  onReact: ((reaction: Reaction) => void) | null;
 }
 
 const NOTHING: ReadonlySet<number> = new Set();
@@ -38,7 +43,16 @@ function cardsIn(action: Action): ReadonlySet<number> {
   return action.type === 'swap' ? new Set([action.hand, action.open]) : NOTHING;
 }
 
-export function Table({ room, game, refusal, wish, isStruggling, send }: Props) {
+export function Table({
+  room,
+  game,
+  refusal,
+  wish,
+  isStruggling,
+  reactions,
+  send,
+  onReact,
+}: Props) {
   const [chosen, setChosen] = useState(NOTHING);
   const [sheet, setSheet] = useState<'menu' | 'rules' | 'leave' | null>(null);
   /** The move in which the player asked to take the pile although they could play. */
@@ -117,7 +131,7 @@ export function Table({ room, game, refusal, wish, isStruggling, send }: Props) 
   return (
     <main className={styles.table} data-turn={isDue}>
       <header className={styles.top}>
-        <Seats view={game} seats={room.seats} />
+        <Seats view={game} seats={room.seats} reactions={reactions} />
         <div className={styles.corner}>
           <button type="button" onClick={() => setSheet('menu')} aria-label="Menü">
             <Menu size={24} />
@@ -150,6 +164,13 @@ export function Table({ room, game, refusal, wish, isStruggling, send }: Props) 
             />
           </div>
         )}
+        <div className={styles.react}>
+          <ReactionPicker
+            isShithead={isShithead(game, seat)}
+            shown={reactions.get(seat)}
+            onPick={onReact}
+          />
+        </div>
         {absent >= 0 && (
           <div className={styles.absent}>
             <span>{nameOf(room.seats, absent)} ist nicht verbunden.</span>
@@ -215,7 +236,7 @@ export function Table({ room, game, refusal, wish, isStruggling, send }: Props) 
         <Sheet label="Menü" onClose={() => setSheet(null)}>
           <div className={styles.sheet}>
             {isStruggling && <BadConnection />}
-            <Tally view={game} seats={room.seats} />
+            <Tally view={game} seats={room.seats} reactions={reactions} />
             {room.seats.some((other) => other?.kind === 'bot') && (
               <BotLevelPicker
                 level={room.botLevel}
@@ -258,6 +279,8 @@ export function Table({ room, game, refusal, wish, isStruggling, send }: Props) 
           send={send}
           isWaiting={isWaiting}
           isStruggling={isStruggling}
+          reactions={reactions}
+          onReact={onReact}
         />
       )}
     </main>

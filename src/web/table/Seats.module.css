@@ -26,6 +26,11 @@
   justify-content: center;
 }
 
+.held,
+.shown {
+  order: -2;
+}
+
 .held {
   position: relative;
   display: block;
@@ -53,10 +58,11 @@
   gap: 2px;
   width: 100%;
   min-height: 47px;
-  padding-bottom: calc(var(--card) * 0.62 + 6px);
+  padding-bottom: calc(var(--card) * 0.62 + 8px);
 }
 
-.seat > .shown {
+.seat > .shown,
+.seat > .shown ~ .reaction {
   --card: min(24px, calc((100cqw - 4px) / 3));
 }
 
@@ -127,11 +133,38 @@
   color: var(--brass-ink);
 }
 
-.seat[data-active='true'] .held {
+.seat[data-active='true'] .held,
+.seat[data-active='true'] .held ~ .reaction {
   transform: translateY(-3px);
 }
 
-.seat[data-away='true'] {
+/*
+ * Takes no room between the hand and the cards on the table, and reaches up over the backs from the
+ * number on. Everything else here matters for the next move.
+ */
+.reaction {
+  --bubble: 26px;
+  --lift: 28px;
+  position: relative;
+  z-index: 2;
+  order: -1;
+  display: grid;
+  align-content: end;
+  height: 0;
+  margin-bottom: var(--lift);
+  margin-top: calc(var(--lift) * -1);
+  pointer-events: none;
+  transition: transform 0.2s;
+}
+
+/* An open hand has no backs, but the last row of its cards is empty below the rank. */
+.shown ~ .reaction {
+  --bubble: calc(var(--card) * 0.67 + 7px);
+  --lift: 0px;
+}
+
+/* Whoever is out still has something to say. */
+.seat[data-away='true'] > :not(.reaction) {
   opacity: 0.55;
 }
 
@@ -159,9 +192,18 @@
     height: 61px;
   }
 
-  .seat > .shown {
-    --card: 30px;
+  .shown {
     min-height: 61px;
+  }
+
+  .seat > .shown,
+  .seat > .shown ~ .reaction {
+    --card: 30px;
+  }
+
+  .held ~ .reaction {
+    --bubble: 32px;
+    --lift: 36px;
   }
 
   .count {

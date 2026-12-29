@@ -86,6 +86,158 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await expect(button(page, 'Legen')).toBeVisible();
 });
 
+test('two players react to each other, also when it is not their turn', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('radio', { name: '2' }).click();
+  await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await expect(page.getByText('Nicolas (du)')).toBeVisible();
+  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
+  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
+  const friend = await context.newPage();
+  await friend.goto(page.url());
+  await friend.getByLabel('Dein Name').fill('Mara');
+  await friend.getByRole('button', { name: 'Mitspielen' }).click();
+  await page.getByRole('button', { name: 'Karten geben' }).click();
+  for (const player of [page, friend]) await button(player, 'Fertig getauscht').click();
+  for (const player of [page, friend]) await expect(button(player, 'Legen')).toBeVisible();
+
+  const isDue = (player: Page) => player.locator('main').getAttribute('data-turn');
+  const isMyTurn = (await isDue(page)) === 'true';
+  const [idle, due] = isMyTurn ? [friend, page] : [page, friend];
+  const [idleName, dueName] = isMyTurn ? ['Mara', 'Nicolas'] : ['Nicolas', 'Mara'];
+  const hintBefore = await hint(due).textContent();
+
+  await button(idle, 'Reagieren').click();
+  await button(idle, 'Auslachen').click();
+  await expect(button(idle, 'Auslachen')).toBeHidden();
+  await expect(due.getByRole('status', { name: `${idleName}: Auslachen` })).toBeVisible();
+  // One at a time.
+  await expect(button(idle, 'Reagieren')).toBeDisabled();
+
+  await button(due, 'Reagieren').click();
+  await button(due, 'Knurren').click();
+  await expect(idle.getByRole('status', { name: `${dueName}: Knurren` })).toBeVisible();
+  await expect(hint(due)).toHaveText(hintBefore ?? '');
+
+  await expect(due.getByRole('status', { name: `${idleName}: Auslachen` })).toBeHidden();
+  await expect(button(idle, 'Reagieren')).toBeEnabled();
+  await due.reload();
+  await expect(dock(due)).toBeVisible();
+  await expect(due.getByRole('status', { name: /: (Auslachen|Knurren)$/ })).toHaveCount(0);
+  await context.close();
+});
+
+for (const { who, table, checked } of [
+  // Pile, its card, the stock and the card in the text, and for each of five players a number, three cards and a name.
+  { who: 'for those who play', table: 'sixReactions', checked: 29 },
+  // No numbers, but 16 cards in hands and 15 face down.
+  { who: 'for those who are out and see all cards', table: 'sixWatching', checked: 55 },
+] as const) {
+  test(`reactions of a full table cover nothing that counts, ${who}`, async ({ page }) => {
+    let show = () => {};
+    await page.routeWebSocket(/live$/, (socket) => {
+      const server = socket.connectToServer();
+      socket.onMessage((message) => server.send(message));
+      server.onMessage((message) => socket.send(message));
+      show = () => {
+        for (const seat of [1, 2, 3, 4, 5]) {
+          socket.send(JSON.stringify({ type: 'reaction', seat, reaction: 'haha' }));
+        }
+      };
+    });
+    await sitDown(page, table);
+    const sizes = [
+      [320, 568],
+      [412, 839],
+      [780, 360],
+      [667, 300],
+      [1280, 800],
+    ] as const;
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      expect(await button(page, 'Reagieren').boundingBox()).toMatchObject({
+        width: 44,
+        height: 44,
+      });
+      show();
+      await expect(page.getByRole('status', { name: /: Auslachen$/ })).toHaveCount(5);
+      const covered = await page.evaluate(async () => {
+        await Promise.all(document.getAnimations().map(({ finished }) => finished));
+        const all = (selector: string) => [...document.querySelectorAll(selector)];
+        const bubbles = all('[role="status"][aria-label$=": Auslachen"]');
+        const seats = bubbles.map((bubble) => bubble.closest('li'));
+        const kept = [
+          ...all('[data-place="pile"], [data-place="pile"] [data-card], [data-place="stock"]'),
+          ...all('[data-latest="true"] > span'),
+          ...seats.flatMap((seat) => [
+            ...(seat?.querySelectorAll('[aria-label$="Handkarten"], [data-card]') ?? []),
+            ...(seat?.children[2] ? [seat.children[2]] : []),
+          ]),
+        ];
+        const hits = [...bubbles, ...all('[aria-label="Reagieren"]')].flatMap((bubble) => {
+          const a = bubble.getBoundingClientRect();
+          const isCut = a.top < 0 || a.left < 0 || a.right > innerWidth;
+          return [
+            ...(isCut ? ['cut off'] : []),
+            ...kept.flatMap((element) => {
+              const b = element.getBoundingClientRect();
+              // Below its rank, a covered card is empty.
+              const isCovered = element.querySelector('[data-covered="true"]');
+              const bottom = isCovered ? b.top + b.width * 0.75 : b.bottom;
+              const isHit =
+                Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+                Math.min(a.bottom, bottom) - Math.max(a.top, b.top) > 0.5;
+              return isHit ? [element.getAttribute('aria-label') ?? element.textContent] : [];
+            }),
+          ];
+        });
+        return { checked: kept.length, hits };
+      });
+      expect(covered, `at ${width} × ${height}`).toEqual({ checked, hits: [] });
+    }
+  });
+}
+
+test('a reaction is gone after the phone slept, also when its clock stood still', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await sitDown(page, 'sleeping');
+  await button(page, 'Reagieren').click();
+  await button(page, 'Auslachen').click();
+  await expect(button(page, 'Reagieren')).toHaveAttribute('data-showing', 'true');
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  // What the browser says when the phone is unlocked.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(button(page, 'Reagieren')).toBeEnabled();
+  await expect(button(page, 'Reagieren')).toHaveAttribute('data-showing', 'false');
+});
+
+test('the reactions stay open for a look, and a tap on a card puts them away', async ({ page }) => {
+  await sitDown(page, 'reactions');
+  await expect(button(page, 'Auslachen')).toBeHidden();
+  await button(page, 'Reagieren').click();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Auslachen')).toBeHidden();
+  await button(page, 'Reagieren').click();
+  for (const [width, height] of [
+    [667, 300],
+    [320, 568],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // The first and the last one, so all of them.
+    await expect(button(page, 'Knurren')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'Heulen')).toBeInViewport({ ratio: 1 });
+  }
+  await tap(page, 'Karo Bube');
+  await expect(button(page, 'Auslachen')).toBeHidden();
+  await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('cards are exchanged by tapping one in hand and one on the table', async ({ page }) => {
   await sitDown(page, 'swap');
   await tap(page, 'Karo Ass', 'Pik 5');
@@ -403,12 +555,63 @@ test('the last one with cards is the shithead, also in the next round', async ({
   expect(await result.isVisible()).toBe(false);
   await expect(result).toContainText('Erna ist der Shithead!');
   await expect(result.getByLabel('1 mal Shithead')).toBeVisible();
+  await expect(result.getByRole('button', { name: 'Noch eine Runde' })).toBeFocused();
+  await result.getByRole('button', { name: 'Reagieren' }).click();
+  await result.getByRole('button', { name: 'Schwein gehabt' }).click();
+  await expect(result.getByRole('status', { name: 'Nicolas: Schwein gehabt' })).toBeVisible();
+  // The tally shows it, so the button does not.
+  await expect(result.getByRole('button', { name: 'Reagieren' })).toBeDisabled();
+  await expect(result.getByRole('button', { name: 'Reagieren' })).toHaveAttribute(
+    'data-showing',
+    'false',
+  );
   // Browsers let nobody keep a dialog open against repeated Escape or Back. The game needs an answer.
   for (let times = 0; times < 4; times++) await page.keyboard.press('Escape');
   await result.getByRole('button', { name: 'Noch eine Runde' }).click();
   await expect(result).toBeHidden();
   await expect(page.getByLabel('Shithead der letzten Runde')).toBeVisible();
   await expect(button(page, 'Fertig getauscht')).toBeEnabled();
+});
+
+test('only the reactions of the shithead look like one, until somebody else loses', async ({
+  page,
+}) => {
+  let show = () => {};
+  await page.routeWebSocket(/live$/, (socket) => {
+    const server = socket.connectToServer();
+    socket.onMessage((message) => server.send(message));
+    server.onMessage((message) => socket.send(message));
+    show = () => socket.send(JSON.stringify({ type: 'reaction', seat: 1, reaction: 'haha' }));
+  });
+  await sitDown(page, 'shitheadChanges');
+  const erna = page.getByRole('status', { name: 'Erna: Auslachen' }).locator('svg');
+  await button(page, 'Reagieren').click();
+  await expect(button(page, 'Knurren').locator('svg')).toHaveAttribute('data-look', 'turd');
+  show();
+  await expect(erna).toHaveAttribute('data-look', 'smiley');
+
+  await tap(page, 'Kreuz König');
+  await button(page, 'Legen').click();
+  const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
+  await result.getByRole('button', { name: 'Reagieren' }).click();
+  await expect(result.getByRole('button', { name: 'Knurren' }).locator('svg')).toHaveAttribute(
+    'data-look',
+    'smiley',
+  );
+  show();
+  await expect(result.getByRole('status').locator('svg')).toHaveAttribute('data-look', 'turd');
+});
+
+test('the result opens at its top, also when a phone on its side cannot show all of it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 667, height: 300 });
+  await sitDown(page, 'lastCardSideways');
+  await tap(page, 'Kreuz König');
+  await button(page, 'Legen').click();
+  const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
+  await expect(result.getByRole('button', { name: 'Noch eine Runde' })).toBeFocused();
+  await expect(result.getByRole('button', { name: 'Reagieren' })).toBeInViewport({ ratio: 1 });
 });
 
 test('whoever is out sees what the others hold and have face down', async ({ page }) => {

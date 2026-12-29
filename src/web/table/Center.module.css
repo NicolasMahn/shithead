@@ -127,6 +127,8 @@
 @media (max-height: 480px) {
   .events {
     min-height: 1.5em;
+    /* The button for reactions floats beside it. */
+    padding-inline: 58px;
   }
 
   .events [data-latest='false'] {

@@ -38,6 +38,8 @@ export function Room({ code, token, onLeave, onUnknown }: Props) {
           wish={wish}
           send={connection.send}
           isStruggling={isStruggling}
+          reactions={state.reactions}
+          onReact={status === 'open' ? connection.react : null}
         />
       ) : (
         room && (

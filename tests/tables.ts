@@ -16,8 +16,12 @@ export const TABLES = {
   lostMove: 'QQQQ',
   lostAnswer: 'XXXX',
   lostLeave: 'SSSS',
+  reactions: 'ZZZZ',
+  sleeping: 'DDDG',
+  sixReactions: 'DDDC',
   bomb: 'RRRR',
   together: 'PPPP',
+  sixWatching: 'DDDF',
   stuck: 'DDDD',
   burn: 'FFFF',
   throwIn: 'GGGG',
@@ -26,8 +30,16 @@ export const TABLES = {
   open: 'HHHH',
   blind: 'JJJJ',
   lastCard: 'KKKK',
+  lastCardSideways: 'DDDH',
   watching: 'NNNN',
+  shitheadChanges: 'DDDJ',
 } as const;
+
+/** The longest text about a move, as the only thing that happened so far. */
+function withLongEvent(game: Game): Game {
+  const card = game.round.pile[0] ?? null;
+  return { ...game, round: { ...game.round, events: [{ id: 1, type: 'began', seat: 5, card }] } };
+}
 
 const turn = () =>
   table({
@@ -35,6 +47,8 @@ const turn = () =>
     pile: '4h 6s 9c',
     stock: 20,
   });
+
+const lastCard = () => table({ players: ['Kc', '5c 8h Jh'], pile: '9c Qc' });
 
 /** Seat 0 is the person in the browser, the others are bots. */
 const GAMES: Record<keyof typeof TABLES, () => Game> = {
@@ -50,6 +64,37 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
   lostMove: turn,
   lostAnswer: turn,
   lostLeave: turn,
+  // A hand of two rows takes the most room from the table on a phone held sideways.
+  reactions: () =>
+    table({
+      players: [
+        '4c 4d 5c 5d 6c 6d 8c 8d 8h Jd Js Kc Kd Ac Ad 10c|5s 10d Qh|6c 6d 6h',
+        '5c 8h Jh|Kd 2s Ah|7c 7d 7h',
+        '7s 8s 9s|Ks 2d As|3c 3d 3h',
+        '7s 8s 9s|Ks 2d As|3c 3d 3h',
+        '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
+        '9c 9d 9h|5h 5s 6h|Qc Qd Qs',
+      ],
+      pile: '4h',
+      stock: 6,
+    }),
+  sleeping: turn,
+  sixReactions: () =>
+    withLongEvent(
+      table({
+        players: [
+          '8c Jd Js|5s 10d Qh|6c 6d 6h',
+          '5c 8h Jh|Kd 2s Ah|7c 7d 7h',
+          '7s 8s 9s|Ks 2d As|3c 3d 3h',
+          '7s 8s 9s|Ks 2d As|3c 3d 3h',
+          '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
+          '9c 9d 9h|4c 4d 4s|Qc Qd Qs',
+        ],
+        pile: '4h',
+        status: { phase: 'play', turn: 1 },
+        stock: 12,
+      }),
+    ),
   bomb: () =>
     table({
       players: ['5c 5d 5h 5s 9c|10d Qh|6c 6d 6h', '8c 8h Jh|2s Ah|7c 7d 7h'],
@@ -96,7 +141,25 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
       pile: '9c Jc Qc',
     }),
   blind: () => table({ players: ['||6c', '5c 8h Jh|Kd 2s Ah|7c 7d 7h'], pile: '9c Qc' }),
-  lastCard: () => table({ players: ['Kc', '5c 8h Jh'], pile: '9c Qc' }),
+  lastCard,
+  lastCardSideways: lastCard,
+  shitheadChanges: () => ({ ...lastCard(), results: [0] }),
+  sixWatching: () =>
+    withLongEvent(
+      table({
+        players: [
+          '',
+          '5c 8h Jh|Kd 2s Ah|7c 7d 7h',
+          '7s 8s 9s 10s Js|Ks 2d As|3c 3d 3h',
+          '7s|Ks 2d As|3c 3d 3h',
+          '|4c 4d 4s|Qc Qd Qs',
+          '9c 9d 9h 9c 9d 9h 5h|4c 4d 4s|Qc Qd Qs',
+        ],
+        pile: '4h',
+        status: { phase: 'play', turn: 1 },
+        stock: 12,
+      }),
+    ),
   watching: () =>
     table({
       players: ['', '5c 8h Jh|Kd 2s Ah|7c 7d 7h', '|Ks|10h As'],

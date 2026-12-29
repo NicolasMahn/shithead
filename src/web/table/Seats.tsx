@@ -4,8 +4,10 @@ import { seatsFrom } from '../../game/options';
 import type { Card } from '../../game/cards';
 import type { PlayerView } from '../../game/types';
 import type { SeatView } from '../../shared/protocol';
+import type { Reactions } from '../connection';
 import { CardBack, SmallCardFace } from './CardFace';
-import { cardName, sortedHand } from './presentation';
+import { cardName, isShithead, sortedHand } from './presentation';
+import { ReactionBubble } from './Reactions';
 import styles from './Seats.module.css';
 import { TableCards } from './TableCards';
 import { Turd } from './Turd';
@@ -13,18 +15,21 @@ import { Turd } from './Turd';
 interface Props {
   view: PlayerView;
   seats: readonly (SeatView | null)[];
+  reactions: Reactions;
 }
 
 /** The other players in playing order, starting with whoever comes after you. */
-export function Seats({ view, seats }: Props) {
+export function Seats({ view, seats, reactions }: Props) {
   const { options, seat: me, status, tables, holdings, finished, results } = view;
   const [, ...others] = seatsFrom(options.players, me);
+  // The badge waits for the next round. Until then the result says who lost.
   const lastShithead = results.at(status.phase === 'over' ? -2 : -1);
   return (
     <ul className={styles.seats}>
       {others.map((seat) => {
         const occupant = seats[seat];
         const table = tables[seat];
+        const reaction = reactions.get(seat);
         const holding = holdings?.[seat];
         if (!occupant || !table) return null;
         const isActive =
@@ -68,6 +73,15 @@ export function Seats({ view, seats }: Props) {
               )}
               {seat === lastShithead && <Turd size={18} label="Shithead der letzten Runde" />}
             </span>
+            {reaction && (
+              <span className={styles.reaction}>
+                <ReactionBubble
+                  name={occupant.name}
+                  isShithead={isShithead(view, seat)}
+                  reaction={reaction}
+                />
+              </span>
+            )}
           </li>
         );
       })}

@@ -1,6 +1,9 @@
+import type { Seat } from '../game/options';
 import {
   CLOSE_UNKNOWN,
+  REACTION_MS,
   type ClientMessage,
+  type Reaction,
   type RoomView,
   type ServerMessage,
   type Wish,
@@ -13,7 +16,11 @@ export interface ConnectionState {
   refusal: Extract<ServerMessage, { type: 'refused' }>['reason'] | null;
   /** What the player asked for, until the server has dealt with it. */
   wish: Wish | null;
+  reactions: Reactions;
 }
+
+/** What the players show right now, by seat. */
+export type Reactions = ReadonlyMap<Seat, Reaction>;
 
 /** Runs the screen update for a new table state. The table uses it to animate the cards. */
 export type Present = (before: RoomView | null, after: RoomView, update: () => void) => void;
@@ -37,7 +44,14 @@ export class RoomConnection {
   readonly #token: string;
   readonly #present: Present;
   readonly #listeners = new Set<() => void>();
-  #state: ConnectionState = { status: 'connecting', room: null, refusal: null, wish: null };
+  #state: ConnectionState = {
+    status: 'connecting',
+    room: null,
+    refusal: null,
+    wish: null,
+    reactions: new Map(),
+  };
+  readonly #reactionTimers = new Map<Seat, number>();
   /** Of the last wish. */
   #number = 0;
   #socket: WebSocket | null = null;
@@ -70,6 +84,14 @@ export class RoomConnection {
     this.#number = Math.max(this.#number + 1, Date.now());
     this.#update({ wish, refusal: null });
     if (this.#state.status === 'open') this.#ask(wish);
+  };
+
+  /** Without a connection it is gone, because nobody wants to see it later. */
+  readonly react = (reaction: Reaction): void => {
+    if (this.#state.status !== 'open') return;
+    const message: ClientMessage = { type: 'react', reaction };
+    // The server may ignore it, so there is no answer to wait for.
+    this.#socket?.send(JSON.stringify(message));
   };
 
   #open(): void {
@@ -105,7 +127,8 @@ export class RoomConnection {
   #connect(): void {
     const socket = new WebSocket(this.#url);
     this.#socket = socket;
-    this.#update({ status: 'connecting' });
+    // A phone that slept also stopped the clock that hides reactions.
+    this.#update({ status: 'connecting', reactions: new Map() });
     this.#next(CONNECT_MS, this.#reconnect);
     socket.onopen = () => {
       if (this.#socket === socket) this.#transmit({ type: 'hello', token: this.#token });
@@ -137,6 +160,8 @@ export class RoomConnection {
   }
 
   #receive(message: ServerMessage): void {
+    // It says nothing about a wish, so it must not put off asking again.
+    if (message.type === 'reaction') return this.#showReaction(message.seat, message.reaction);
     this.#retries = 0;
     this.#next(QUIET_MS, () => this.#transmit({ type: 'ping' }));
     switch (message.type) {
@@ -147,6 +172,19 @@ export class RoomConnection {
       case 'room':
         return this.#show(message.room);
     }
+  }
+
+  #showReaction(seat: Seat, reaction: Reaction): void {
+    // A phone that wakes up first gets what it slept through.
+    if (document.hidden) return;
+    this.#update({ reactions: new Map(this.#state.reactions).set(seat, reaction) });
+    window.clearTimeout(this.#reactionTimers.get(seat));
+    const hide = () => {
+      const reactions = new Map(this.#state.reactions);
+      reactions.delete(seat);
+      this.#update({ reactions });
+    };
+    this.#reactionTimers.set(seat, window.setTimeout(hide, REACTION_MS));
   }
 
   #show(room: RoomView): void {

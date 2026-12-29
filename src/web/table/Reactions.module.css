@@ -1,0 +1,61 @@
+.picker {
+  position: relative;
+}
+
+.trigger {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--text-soft);
+}
+
+.trigger[data-showing='true'] {
+  padding: 6px;
+}
+
+.trigger:disabled:not([data-showing='true']) {
+  opacity: 0.4;
+}
+
+.choices {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  /* Five side by side are as wide as the smallest phones allow. */
+  --choice: 56px;
+  display: grid;
+  grid-template-columns: repeat(5, var(--choice));
+  border-radius: var(--radius);
+  background: var(--felt-raised);
+}
+
+.choices[data-down='true'] {
+  top: 100%;
+  bottom: auto;
+}
+
+.choices button {
+  height: var(--choice);
+  padding: 5px;
+  border-radius: var(--radius);
+}
+
+.bubble {
+  --size: var(--bubble, 26px);
+  display: grid;
+  width: var(--size);
+  height: var(--size);
+}
+
+/* On a phone on its side a big hand leaves no room above the button, but there is some beside it. */
+@media (max-height: 480px) and (min-width: 560px) {
+  .choices {
+    --choice: 48px;
+  }
+
+  .choices[data-down='false'] {
+    right: 100%;
+    bottom: 0;
+  }
+}

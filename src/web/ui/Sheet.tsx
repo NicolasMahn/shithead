@@ -14,6 +14,8 @@ export function Sheet({ label, onClose, children }: Props) {
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
+    // The focus goes to the first button and would scroll whatever comes before it out of view.
+    element?.scrollTo(0, 0);
     return () => element?.close();
   }, []);
 
