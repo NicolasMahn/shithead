@@ -30,6 +30,7 @@
 }
 
 .dock {
+  position: relative;
   padding: 10px var(--gutter) calc(12px + env(safe-area-inset-bottom));
   border-top: 2px solid transparent;
   background: var(--felt-deep);
@@ -44,6 +45,14 @@
   --card: clamp(44px, 6.6dvh, 58px);
   width: fit-content;
   margin: 0 auto 10px;
+}
+
+.react {
+  position: absolute;
+  top: 10px;
+  right: var(--gutter);
+  /* Above cards on their way to the pile. */
+  z-index: 7;
 }
 
 .hint {
@@ -110,6 +119,12 @@
     grid-row: 1 / span 2;
     align-self: center;
     margin: 0;
+  }
+
+  /* The dock is full here, but there is room beside the pile. */
+  .react {
+    top: auto;
+    bottom: calc(100% + 8px);
   }
 
   .absent {

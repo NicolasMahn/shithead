@@ -20,6 +20,13 @@
   gap: 14px;
 }
 
+.react {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 1;
+}
+
 .headline {
   font-size: 28px;
   font-weight: 750;
@@ -50,6 +57,14 @@
 .tally li[data-me='true'] {
   color: var(--brass);
   font-weight: 650;
+}
+
+.tally li > :first-child {
+  margin-right: auto;
+}
+
+.tallied {
+  margin-right: 12px;
 }
 
 .losses {

@@ -1,10 +1,12 @@
 import type { Seat } from '../../game/options';
 import type { PlayerView } from '../../game/types';
-import type { RoomView, Wish } from '../../shared/protocol';
+import type { Reaction, RoomView, Wish } from '../../shared/protocol';
+import type { Reactions } from '../connection';
 import { BadConnection } from '../ui/BadConnection';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
 import { listNames, nameOf } from './presentation';
+import { ReactionPicker } from './Reactions';
 import styles from './sheets.module.css';
 import { Tally } from './Tally';
 import { Turd } from './Turd';
@@ -16,9 +18,20 @@ interface Props {
   isWaiting: boolean;
   send: (wish: Wish) => void;
   isStruggling: boolean;
+  reactions: Reactions;
+  onReact: ((reaction: Reaction) => void) | null;
 }
 
-export function RoundOver({ room, game, shithead, isWaiting, isStruggling, send }: Props) {
+export function RoundOver({
+  room,
+  game,
+  shithead,
+  isWaiting,
+  isStruggling,
+  reactions,
+  send,
+  onReact,
+}: Props) {
   const isReady = room.ready.includes(room.seat);
   const missing = room.seats.flatMap((seat, index) =>
     seat?.kind === 'human' && seat.connected && !room.ready.includes(index) ? [seat.name] : [],
@@ -27,6 +40,9 @@ export function RoundOver({ room, game, shithead, isWaiting, isStruggling, send 
     <Sheet label="Ergebnis der Runde">
       <div className={styles.result}>
         {isStruggling && <BadConnection />}
+        <div className={styles.react}>
+          <ReactionPicker shown={reactions.get(room.seat)} onPick={onReact} opensDown />
+        </div>
         <span className={styles.trophy}>
           <Turd size={92} />
         </span>
@@ -35,7 +51,7 @@ export function RoundOver({ room, game, shithead, isWaiting, isStruggling, send 
             ? 'Du bist der Shithead!'
             : `${nameOf(room.seats, shithead)} ist der Shithead!`}
         </p>
-        <Tally view={game} seats={room.seats} />
+        <Tally view={game} seats={room.seats} reactions={reactions} />
         <Button
           tone="primary"
           disabled={isReady || isWaiting}

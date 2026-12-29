@@ -86,6 +86,60 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await expect(button(page, 'Legen')).toBeVisible();
 });
 
+test('two players react to each other, also when it is not their turn', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/');
+  await page.getByLabel('Dein Name').fill('Nicolas');
+  await page.getByRole('radio', { name: '2' }).click();
+  await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+  await expect(page.getByText('Nicolas (du)')).toBeVisible();
+  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
+  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
+  const friend = await context.newPage();
+  await friend.goto(page.url());
+  await friend.getByLabel('Dein Name').fill('Mara');
+  await friend.getByRole('button', { name: 'Mitspielen' }).click();
+  await page.getByRole('button', { name: 'Karten geben' }).click();
+  for (const player of [page, friend]) await button(player, 'Fertig getauscht').click();
+  for (const player of [page, friend]) await expect(button(player, 'Legen')).toBeVisible();
+
+  const isDue = (player: Page) => player.locator('main').getAttribute('data-turn');
+  const isMyTurn = (await isDue(page)) === 'true';
+  const [idle, due] = isMyTurn ? [friend, page] : [page, friend];
+  const [idleName, dueName] = isMyTurn ? ['Mara', 'Nicolas'] : ['Nicolas', 'Mara'];
+  const hintBefore = await hint(due).textContent();
+
+  await button(idle, 'Reagieren').click();
+  await button(idle, 'Lachen').click();
+  await expect(button(idle, 'Lachen')).toBeHidden();
+  await expect(due.getByRole('status', { name: `${idleName}: Lachen` })).toBeVisible();
+  // One at a time.
+  await expect(button(idle, 'Reagieren')).toBeDisabled();
+
+  await button(due, 'Reagieren').click();
+  await button(due, 'Applaus').click();
+  await expect(idle.getByRole('status', { name: `${dueName}: Applaus` })).toBeVisible();
+  await expect(hint(due)).toHaveText(hintBefore ?? '');
+
+  await expect(due.getByRole('status', { name: `${idleName}: Lachen` })).toBeHidden();
+  await expect(button(idle, 'Reagieren')).toBeEnabled();
+  await due.reload();
+  await expect(dock(due)).toBeVisible();
+  await expect(due.getByRole('status', { name: /: (Lachen|Applaus)$/ })).toHaveCount(0);
+  await context.close();
+});
+
+test('the reactions stay open for a look, and a tap on a card puts them away', async ({ page }) => {
+  await sitDown(page, 'reactions');
+  await button(page, 'Reagieren').click();
+  await expect(button(page, 'Lachen')).toBeInViewport({ ratio: 1 });
+  await tap(page, 'Karo Bube');
+  await expect(button(page, 'Lachen')).toBeHidden();
+  await expect(button(page, 'Karo Bube')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('cards are exchanged by tapping one in hand and one on the table', async ({ page }) => {
   await sitDown(page, 'swap');
   await tap(page, 'Karo Ass', 'Pik 5');
@@ -346,6 +400,9 @@ test('the last one with cards is the shithead, also in the next round', async ({
   const result = page.getByRole('dialog', { name: 'Ergebnis der Runde' });
   await expect(result).toContainText('Erna ist der Shithead!');
   await expect(result.getByLabel('1 mal Shithead')).toBeVisible();
+  await result.getByRole('button', { name: 'Reagieren' }).click();
+  await result.getByRole('button', { name: 'Feiern' }).click();
+  await expect(result.getByRole('status', { name: 'Nicolas: Feiern' })).toBeVisible();
   // Browsers let nobody keep a dialog open against repeated Escape or Back. The game needs an answer.
   for (let times = 0; times < 4; times++) await page.keyboard.press('Escape');
   await result.getByRole('button', { name: 'Noch eine Runde' }).click();
