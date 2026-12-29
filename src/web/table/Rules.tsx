@@ -44,7 +44,8 @@ export function Rules({ options }: { options: TableOptions }) {
             <dt>8</dt>
             <dd>
               Der Nächste setzt aus, bei zwei Achten die nächsten zwei.
-              {invisibleThree && ' Eine 3 darauf gibt die 8 weiter: Wieder setzt der Nächste aus.'}
+              {invisibleThree &&
+                ' Wer eine 3 darauf legt, lässt wieder den Nächsten aussetzen, bei zwei Dreien die nächsten zwei.'}
             </dd>
           </>
         )}

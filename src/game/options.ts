@@ -12,7 +12,7 @@ export interface TableOptions {
   invisibleThree: boolean;
   /** Only a 7 or lower goes on a 7. */
   lowerSeven: boolean;
-  /** Every 8 makes one player miss their turn. */
+  /** Every 8 makes one player miss their turn, and so does every invisible 3 on it. */
   skippingEight: boolean;
   /** Every jack turns the direction of play around. */
   turningJack: boolean;
