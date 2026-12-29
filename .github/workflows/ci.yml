@@ -4,13 +4,16 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Puts any branch live, to try it on the real site. The next merge replaces it.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Whatever goes live waits in one line, so an older version never lands on top of a newer one.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -52,3 +55,14 @@ jobs:
           name: traces-${{ matrix.browser }}
           path: test-results
           retention-days: 7
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: [check, browsers]
+    uses: NicolasMahn/games/.github/workflows/deploy.yml@main
+    with:
+      site: shithead
+      build: SHITHEAD_VERSION=$VERSION npm run build
+      version-path: /api/health
+    secrets:
+      DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}

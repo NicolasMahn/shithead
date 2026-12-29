@@ -14,8 +14,7 @@
     "test:e2e": "npm run build && playwright test",
     "lint": "eslint . && stylelint \"src/**/*.css\"",
     "format": "prettier --write .",
-    "check": "tsc --noEmit && npm run lint && prettier --check .",
-    "deploy": "bash deploy/deploy.sh"
+    "check": "tsc --noEmit && npm run lint && prettier --check ."
   },
   "dependencies": {
     "@fastify/rate-limit": "^11.3.1",
