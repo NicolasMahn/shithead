@@ -330,6 +330,9 @@ test('only equal cards go together, and the table says why a card does not fit',
   await tap(page, 'Kreuz 8');
   await expect(hint(page)).toHaveText('Das ist zu niedrig.');
   await expect(button(page, 'Legen')).toBeDisabled();
+  await tap(page, 'Kreuz 8');
+  await expect(button(page, 'Kreuz 8')).toHaveAttribute('aria-pressed', 'false');
+  await tap(page, 'Kreuz 8');
   await tap(page, 'Karo Bube', 'Pik Bube');
   await expect(button(page, 'Kreuz 8')).toHaveAttribute('aria-pressed', 'false');
   await button(page, 'Legen').click();

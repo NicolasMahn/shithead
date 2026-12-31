@@ -71,9 +71,10 @@ const lcov = join(directory, 'lcov.info');
 const missed = new Set();
 for (const record of readFileSync(lcov, 'utf8').split('end_of_record')) {
   const path = /^SF:(.*)$/m.exec(record)?.[1];
-  const unused = new Set([...record.matchAll(/^FNDA:0,(.*)$/gm)].map(([, name]) => name));
-  for (const [, number, name] of record.matchAll(/^FN:(\d+),(.*)$/gm)) {
-    if (unused.has(name)) missed.add(`${path}:${number}`);
+  // Both lists have the same order. The names repeat: every `(event) => …` is called "event".
+  const calls = [...record.matchAll(/^FNDA:(\d+),/gm)].map(([, count]) => Number(count));
+  for (const [index, [, number]] of [...record.matchAll(/^FN:(\d+),/gm)].entries()) {
+    if (calls[index] === 0) missed.add(`${path}:${number}`);
   }
 }
 const { coverage } = JSON.parse(readFileSync(join(directory, 'codecov.json'), 'utf8'));
