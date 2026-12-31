@@ -92,6 +92,7 @@ function Pile({ view, onPile }: Pick<Props, 'view' | 'onPile'>) {
   );
 }
 
+// eslint-disable-next-line complexity
 function EventText({
   event,
   me,

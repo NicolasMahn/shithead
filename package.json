@@ -12,6 +12,7 @@
     "start": "node dist/server.mjs",
     "test": "tsx --test --test-timeout=60000 \"src/**/*.test.ts\"",
     "test:e2e": "npm run build && playwright test",
+    "coverage": "node scripts/coverage.mjs",
     "lint": "eslint . && stylelint \"src/**/*.css\"",
     "format": "prettier --write .",
     "check": "tsc --noEmit && npm run lint && prettier --check ."
@@ -40,6 +41,7 @@
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",
+    "monocart-coverage-reports": "^3.3.3",
     "prettier": "^3.10.3",
     "stylelint": "^18.3.0",
     "tsx": "^4.23.16",

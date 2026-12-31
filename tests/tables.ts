@@ -34,6 +34,7 @@ export const TABLES = {
   watching: 'NNNN',
   shitheadChanges: 'DDDJ',
   fits: 'DDDK',
+  ownRules: 'DDDL',
 } as const;
 
 /** The longest text about a move, as the only thing that happened so far. */
@@ -60,6 +61,10 @@ const GAMES: Record<keyof typeof TABLES, () => Game> = {
       stock: 20,
     }),
   turn,
+  ownRules: () => ({
+    ...turn(),
+    options: { ...turn().options, invisibleThree: false, lowerSeven: false, turningJack: true },
+  }),
   turnAgain: turn,
   reconnect: turn,
   lostMove: turn,

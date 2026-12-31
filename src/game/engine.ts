@@ -271,7 +271,7 @@ type NewEvent = TableEvent extends infer Event
 
 function record(round: Round, event: NewEvent): void {
   const id = (round.events.at(-1)?.id ?? round.number * 1000) + 1;
-  round.events = [...round.events, { ...event, id } as TableEvent].slice(-EVENTS_KEPT);
+  round.events = [...round.events, { ...event, id }].slice(-EVENTS_KEPT);
 }
 
 function must<T>(value: T | null | undefined): T {

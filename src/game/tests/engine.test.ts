@@ -181,13 +181,13 @@ test('an open card can be thrown onto three equal cards while the hand and stock
   const burning = play(game, 1, playing('9h'));
   const played = burning.round.events.find((event) => event.type === 'played');
   assert.equal(played?.from, 'open');
-  assert.equal(played?.isThrownIn, true);
+  assert.equal(played.isThrownIn, true);
   const after = settle(burning);
   assert.equal(turnOf(after), 1);
   assert.equal(handOf(after, 1), '4c 5c 6c');
   assert.equal(after.round.stock.length, 12);
   assert.equal(after.round.holdings[1]?.open[1], null);
-  assert.equal(after.round.holdings[1]?.blind[1]?.id, id('7d'));
+  assert.equal(after.round.holdings[1].blind[1]?.id, id('7d'));
   refuses(after, 1, { type: 'reveal', index: 1 }, 'openCardsFirst');
 
   const without = table({ ...setup, options: { throwingIn: false } });
@@ -212,7 +212,7 @@ test('only a complete bomb can use open cards early, even on your own turn', () 
   assert.equal(turnOf(after), 0);
   assert.equal(after.round.stock.length, 11);
   assert.equal(after.round.holdings[0]?.hand.length, 3);
-  assert.equal(codesOf(after.round.holdings[0]?.open ?? []), '10c Kc');
+  assert.equal(codesOf(after.round.holdings[0].open), '10c Kc');
 });
 
 test('a bomb made from hand and open cards goes on a higher card', () => {

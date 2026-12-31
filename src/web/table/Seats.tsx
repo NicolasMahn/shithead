@@ -26,6 +26,7 @@ export function Seats({ view, seats, reactions }: Props) {
   const lastShithead = results.at(status.phase === 'over' ? -2 : -1);
   return (
     <ul className={styles.seats}>
+      {/* eslint-disable-next-line complexity */}
       {others.map((seat) => {
         const occupant = seats[seat];
         const table = tables[seat];

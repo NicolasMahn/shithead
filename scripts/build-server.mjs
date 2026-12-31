@@ -7,6 +7,7 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node22',
+  sourcemap: Boolean(process.env.COVERAGE),
   define: { 'process.env.SHITHEAD_VERSION': JSON.stringify(process.env.SHITHEAD_VERSION ?? 'dev') },
   // Some bundled packages are CommonJS and call require at runtime.
   banner: {
