@@ -56,10 +56,24 @@ export function addScript(places, { functions, code, map, pathOf }) {
   });
 }
 
-/** A bracket or a closing tag may count with what is before it or with what is behind it. */
-const WORD = /^(?!<\/)[\w$'"`<]/;
+/**
+ * A bracket or a closing tag may count with what is before it or with what is behind it. No build says
+ * where a `finally` block begins.
+ */
+const WORD = /^(?!<\/|finally \{)[\w$'"`<]/;
 /** What comes behind these is a choice inside an expression, such as the fallback in `?? []`. */
-const CHOICE = /(\?\?|\|\||&&|\?|^\s*:|\s\?\s.*:)\s*$/;
+const CHOICE = /(\?\?|\|\||&&|\?|^\s*:|\s\?\s.*:)[\s{[]*$/;
+
+/** Whether an expression ends in this text, as the condition does in `b) return`. */
+function hasEnded(text) {
+  let depth = 0;
+  for (const sign of text) {
+    if ('([{'.includes(sign)) depth++;
+    if (')]}'.includes(sign)) depth--;
+    if (depth < 0 || (depth === 0 && ',;'.includes(sign))) return true;
+  }
+  return false;
+}
 
 /** The lines of imports and re-exports, where a bundler may point to when it runs what was imported. */
 function importLines(text) {
@@ -76,7 +90,8 @@ function importLines(text) {
 /**
  * Whether each line ran. One that ran only in part did not: nobody pressed the button in
  * `onClick={() => save()}`, or the `return` in `if (!file) return;` never happened. A choice inside
- * an expression is let through, because the compiler asks for many that never happen.
+ * an expression is let through, because the compiler asks for many that never happen. One with a line
+ * of its own counts.
  *
  * @param {Map<number, Map<number, number>>} lines
  * @param {string[]} text
@@ -93,10 +108,13 @@ export function reachedLines(lines, text) {
       .map(([column, knows]) => [column, knows === RAN || knows === CALLED])
       .sort(([a], [b]) => a - b);
     if (words.length === 0) continue;
-    const isMissed = words.some(
-      ([column, hasRun], index) =>
-        !hasRun && (index === 0 || (words[index - 1][1] && !CHOICE.test(line.slice(0, column)))),
-    );
+    let choice = null;
+    const isMissed = words.some(([column, hasRun], index) => {
+      if (hasRun) choice = null;
+      else if (index > 0 && CHOICE.test(line.slice(0, column))) choice = column;
+      else return choice === null || hasEnded(line.slice(choice, column));
+      return false;
+    });
     reached.set(number, !isMissed);
   }
   return reached;
