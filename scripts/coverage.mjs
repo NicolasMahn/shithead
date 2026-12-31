@@ -2,7 +2,7 @@
 //   node scripts/coverage.mjs unit       ->  coverage/unit/lcov.info
 //   node scripts/coverage.mjs browsers   ->  coverage/browsers/lcov.info
 import { spawnSync } from 'node:child_process';
-import { globSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
@@ -53,56 +53,58 @@ function pathOf(source, base) {
   return isMeasured(path) ? path : null;
 }
 const isMeasured = (path) => /^src\/.*\.tsx?$/.test(path) && !/\/tests\/|\.d\.ts$/.test(path);
-const lengths = (text) => text.split('\n').map((line) => line.length);
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
-const inProcesses = new Map();
-for (const file of readdirSync(processes)) {
-  const { result, 'source-map-cache': maps = {} } = read(join(processes, file));
-  for (const { url, functions } of result) {
-    const { data, lineLengths } = maps[url] ?? {};
-    if (data)
-      addScript(inProcesses, {
-        functions,
-        map: data,
-        lineLengths,
-        pathOf: (source) => pathOf(source, dirname(fileURLToPath(url))),
-      });
+/** Which places of src each build ran. Two builds of one file cannot share: their maps differ. */
+const builds = new Map();
+function addBuild(script, functions) {
+  if (!builds.has(script)) builds.set(script, new Map());
+  addScript(builds.get(script), {
+    functions,
+    code: readFileSync(script, 'utf8'),
+    map: read(`${script}.map`),
+    pathOf: (source) => pathOf(source, dirname(script)),
+  });
+}
+
+for (const recording of readdirSync(processes)) {
+  for (const { url, functions } of read(join(processes, recording)).result) {
+    const script = url.startsWith('file:') && relative('', fileURLToPath(url));
+    // The rest are tools, and what a test itself imports. That is no use of the app.
+    if (script && /^(dist|coverage)\//.test(script) && existsSync(`${script}.map`))
+      addBuild(script, functions);
   }
 }
-const inPages = new Map();
 if (kind === 'browsers') {
-  for (const file of readdirSync(pages)) {
-    for (const { url, source, functions } of read(join(pages, file))) {
+  for (const recording of readdirSync(pages)) {
+    for (const { url, functions } of read(join(pages, recording))) {
+      // Playwright's own scripts have no address.
+      if (!url.startsWith('http')) continue;
       const script = join('dist/web', new URL(url).pathname);
-      addScript(inPages, {
-        functions,
-        map: read(`${script}.map`),
-        lineLengths: lengths(source),
-        pathOf: (name) => pathOf(name, dirname(script)),
-      });
+      if (existsSync(`${script}.map`)) addBuild(script, functions);
     }
   }
 }
-// Code that no test loads would otherwise be missing from the report instead of missed.
-const untouched = new Map();
+
+// Every file with nothing run yet. What no test loads, or what a build leaves out because nothing
+// uses it, would otherwise be missing from the report instead of missed.
+const nothing = new Map();
 for (const file of globSync('src/**/*.{ts,tsx}').filter(isMeasured)) {
-  if (inProcesses.has(file) || inPages.has(file)) continue;
   const { code, map } = await transform(readFileSync(file, 'utf8'), {
     loader: file.endsWith('x') ? 'tsx' : 'ts',
     jsx: 'automatic',
     sourcemap: true,
     sourcefile: resolve(file),
   });
-  addScript(untouched, {
+  addScript(nothing, {
     functions: [],
+    code,
     map: JSON.parse(map),
-    lineLengths: lengths(code),
     pathOf: (name) => pathOf(name, ''),
   });
 }
 
-const records = [inProcesses, inPages, untouched].flatMap((places) =>
+const records = [nothing, ...builds.values()].flatMap((places) =>
   [...places].map(([path, lines]) => {
     const reached = reachedLines(lines, readFileSync(path, 'utf8').split('\n'));
     const hits = [...reached].map(([number, isReached]) => `DA:${number},${isReached ? 1 : 0}`);
