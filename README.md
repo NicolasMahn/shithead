@@ -44,4 +44,14 @@ npm test           # rules, whole games between bots, how strong they are, and t
 npm run test:e2e   # the interface in a browser
 ```
 
+Every pull request gets a comment with the changed lines that no test reached, in the rules, the server and the interface. It does not block a merge, and a line that was reached is not proven right. To see it before pushing, with [uv](https://docs.astral.sh/uv/):
+
+```sh
+npm run coverage unit
+npm run coverage browsers
+uvx diff-cover coverage/*/lcov.info --compare-branch origin/main
+```
+
+ESLint also refuses functions with more than 20 branches. Four were there before and carry an exception.
+
 Every merge to `main` goes live once its checks have passed. `gh workflow run CI --ref <branch>` puts a branch live to try it there, until the next merge. The game shares the web server with other sites and costs nothing extra. Its address is one small file in the [devops](https://github.com/NicolasMahn/devops) repository, which owns that server's Caddy.

@@ -37,6 +37,8 @@ async function insist<T>(visit: AbortSignal, path: string, body?: unknown): Prom
   let answer = await request<T>(path, body, visit);
   while (answer.outcome === 'unreachable' && !visit.aborted) {
     await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    // The visit can end during the wait.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (!visit.aborted) answer = await request<T>(path, body, visit);
   }
   return answer;

@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { BROWSERS, TABLES } from './tables';
+import { test } from './test';
 
 const dock = (page: Page) => page.getByRole('region', { name: 'Deine Karten' });
 const hint = (page: Page) => dock(page).getByRole('status');
@@ -49,7 +50,7 @@ const glimpse = (page: Page, text: string) =>
 
 test('friends meet at a table by link, see its rules, and keep their seats after a reload', async ({
   page,
-  browser,
+  openFriend,
 }) => {
   await page.goto('/');
   await page.getByLabel('Dein Name').fill('Nicolas');
@@ -60,9 +61,7 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
   await expect(page.getByText('Nicolas (du)')).toBeVisible();
 
-  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
-  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
-  const friend = await context.newPage();
+  const friend = await openFriend();
   await friend.goto(page.url());
   await expect(friend.getByText('Nicolas wartet auf dich.')).toBeVisible();
   await expect(friend.getByText(/Bube dreht/)).toBeVisible();
@@ -86,18 +85,67 @@ test('friends meet at a table by link, see its rules, and keep their seats after
   await expect(button(page, 'Legen')).toBeVisible();
 });
 
+for (const canShare of [true, false]) {
+  test(`the lobby lets you change seats and invite friends (share dialog: ${canShare})`, async ({
+    page,
+  }) => {
+    // Neither the dialog nor the clipboard of the device can be read in every browser.
+    await page.addInitScript((canShare) => {
+      const keep = (text: string) => {
+        document.documentElement.dataset.invitation = text;
+        return Promise.resolve();
+      };
+      Object.defineProperty(navigator, 'share', {
+        value: canShare ? ({ url = '' }: ShareData) => keep(url) : undefined,
+      });
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: keep } });
+    }, canShare);
+    await page.goto('/');
+    await page.getByLabel('Dein Name').fill('Nicolas');
+    await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
+
+    const seats = page.getByRole('listitem');
+    await expect(seats.first()).toHaveText('Nicolas (du)');
+    await seats.nth(1).getByRole('button', { name: 'Hier sitzen' }).click();
+    await expect(seats.nth(1)).toHaveText('Nicolas (du)');
+    await expect(seats.first()).toHaveText('Hier sitzen');
+
+    await page.getByRole('button', { name: 'Link verschicken' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-invitation', page.url());
+    await expect(page.getByRole('button', { name: 'Link kopiert' })).toBeVisible({
+      visible: !canShare,
+    });
+  });
+}
+
+test('a link to a table that is gone leads to a new one', async ({ page }) => {
+  await page.goto(`/${BROWSERS.chromium}ZZZB`);
+  await expect(page.getByText('gibt es nicht mehr.')).toBeVisible();
+  await page.getByRole('button', { name: 'Eigenen Tisch eröffnen' }).click();
+  await expect(page.getByRole('button', { name: 'Tisch eröffnen', exact: true })).toBeVisible();
+});
+
+test('the rules at the table are the ones that were chosen', async ({ page }) => {
+  await sitDown(page, 'ownRules');
+  await page.getByRole('button', { name: 'Menü' }).click();
+  await page.getByRole('button', { name: 'Regeln', exact: true }).click();
+  const rules = page.getByRole('dialog', { name: 'Regeln', exact: true });
+  await expect(rules).toContainText('Die Richtung dreht sich um.');
+  await expect(rules).toContainText('Der Nächste setzt aus');
+  await expect(rules).not.toContainText('Passt immer und ist unsichtbar.');
+  await expect(rules).not.toContainText('Danach passt nur eine 7 oder niedriger.');
+});
+
 test('two players react to each other, also when it is not their turn', async ({
   page,
-  browser,
+  openFriend,
 }) => {
   await page.goto('/');
   await page.getByLabel('Dein Name').fill('Nicolas');
   await page.getByRole('radio', { name: '2' }).click();
   await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
   await expect(page.getByText('Nicolas (du)')).toBeVisible();
-  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
-  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
-  const friend = await context.newPage();
+  const friend = await openFriend();
   await friend.goto(page.url());
   await friend.getByLabel('Dein Name').fill('Mara');
   await friend.getByRole('button', { name: 'Mitspielen' }).click();
@@ -128,7 +176,6 @@ test('two players react to each other, also when it is not their turn', async ({
   await due.reload();
   await expect(dock(due)).toBeVisible();
   await expect(due.getByRole('status', { name: /: (Auslachen|Knurren)$/ })).toHaveCount(0);
-  await context.close();
 });
 
 for (const { who, table, checked } of [
@@ -283,6 +330,9 @@ test('only equal cards go together, and the table says why a card does not fit',
   await tap(page, 'Kreuz 8');
   await expect(hint(page)).toHaveText('Das ist zu niedrig.');
   await expect(button(page, 'Legen')).toBeDisabled();
+  await tap(page, 'Kreuz 8');
+  await expect(button(page, 'Kreuz 8')).toHaveAttribute('aria-pressed', 'false');
+  await tap(page, 'Kreuz 8');
   await tap(page, 'Karo Bube', 'Pik Bube');
   await expect(button(page, 'Kreuz 8')).toHaveAttribute('aria-pressed', 'false');
   await button(page, 'Legen').click();
@@ -410,7 +460,7 @@ test('whoever leaves a game can come back to their own cards', async ({ page }) 
 
 test('joining over a bad connection takes one seat, also after a reload', async ({
   page,
-  browser,
+  openFriend,
 }) => {
   await page.goto('/');
   await page.getByLabel('Dein Name').fill('Nicolas');
@@ -418,9 +468,7 @@ test('joining over a bad connection takes one seat, also after a reload', async 
   await page.getByRole('button', { name: 'Tisch eröffnen' }).click();
   await expect(page.getByText('Nicolas (du)')).toBeVisible();
 
-  const { viewport, userAgent, hasTouch, isMobile } = test.info().project.use;
-  const context = await browser.newContext({ viewport, userAgent, hasTouch, isMobile });
-  const friend = await context.newPage();
+  const friend = await openFriend();
   let asked = 0;
   await friend.route(/api\/rooms/, (route) =>
     route.request().method() === 'GET' && asked++ === 0 ? route.abort() : route.continue(),
@@ -453,12 +501,11 @@ test('joining over a bad connection takes one seat, also after a reload', async 
 
   // The very first request arrives after all.
   const path = `/api/rooms${new URL(page.url()).pathname}/players`;
-  const answer = await friend.request.post(path, { data: JSON.parse(late ?? '') });
+  const answer = await friend.request.post(path, { data: JSON.parse(String(late)) as unknown });
   expect(answer.status()).toBe(204);
   await friend.reload();
   await expect(friend.getByText('Mara (du)')).toBeVisible();
   await expect(friend.getByRole('button', { name: 'Hier sitzen' })).toHaveCount(4);
-  await context.close();
 });
 
 test('when nothing fits, one tap takes the pile', async ({ page }) => {

@@ -1,4 +1,5 @@
 dist
+coverage
 data
 test-results
 playwright-report

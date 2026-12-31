@@ -18,8 +18,11 @@ export default defineConfig({
     ...(process.env.CI ? [{ name: 'webkit', use: { ...devices['iPhone 14'] } }] : []),
   ],
   webServer: {
-    command: 'npx tsx tests/server.ts',
+    command: 'node --import tsx tests/server.ts',
     url: `http://127.0.0.1:${PORT}/api/health`,
     env: { PORT: String(PORT) },
+    // Killed, the server could not write down which code it ran. It gets the signal only once,
+    // because the command above starts it without a process in between.
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },
 });

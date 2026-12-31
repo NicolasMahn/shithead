@@ -157,6 +157,7 @@ function turnFault(view: PlayerView): Fault | null {
   return phaseFault(view) ?? (isOnTurn(view) ? null : 'notYourTurn');
 }
 
+// eslint-disable-next-line complexity
 function playFault(view: PlayerView, ids: readonly number[]): Fault | null {
   const { hand, pile, options } = view;
   const phase = phaseFault(view);

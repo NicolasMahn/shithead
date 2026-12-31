@@ -29,7 +29,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npm test
+      # The same tests. On a pull request they also write down which lines they reached.
+      - run: npm run ${{ github.event_name == 'pull_request' && 'coverage unit' || 'test' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: coverage-unit
+          path: coverage/unit/lcov.info
+          retention-days: 7
 
   browsers:
     runs-on: ubuntu-latest
@@ -38,6 +45,8 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+    env:
+      MEASURES: ${{ github.event_name == 'pull_request' && matrix.browser == 'chromium' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,13 +57,29 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run test:e2e -- --project=${{ matrix.browser }}
+      # Only Chromium can measure, and only in a build that is not minified. WebKit always tests the
+      # build that goes live, and on main both do.
+      - run: npm run ${{ env.MEASURES == 'true' && 'coverage browsers' || format('test:e2e -- --project={0}', matrix.browser) }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.MEASURES == 'true'
+        with:
+          name: coverage-browsers
+          path: coverage/browsers/lcov.info
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: traces-${{ matrix.browser }}
           path: test-results
           retention-days: 7
+
+  test-gap:
+    if: github.event_name == 'pull_request'
+    needs: [check, browsers]
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: NicolasMahn/games/.github/workflows/test-gap.yml@main
 
   deploy:
     if: github.event_name != 'pull_request'

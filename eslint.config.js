@@ -18,11 +18,30 @@ const boundary = (files, forbidden) => ({
 });
 
 export default tseslint.config(
-  { ignores: ['dist', 'data', 'test-results', 'playwright-report'] },
+  { ignores: ['dist', 'coverage', 'data', 'test-results', 'playwright-report'] },
   js.configs.recommended,
-  ...tseslint.configs.strict,
+  ...tseslint.configs.strictTypeChecked,
   reactHooks.configs.flat.recommended,
-  { languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  {
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      complexity: ['error', 20],
+      // node:test awaits its tests itself.
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { allowForKnownSafeCalls: [{ from: 'package', package: 'node:test', name: ['test'] }] },
+      ],
+      '@typescript-eslint/no-confusing-void-expression': [
+        'error',
+        { ignoreArrowShorthand: true, ignoreVoidReturningFunctions: true },
+      ],
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+    },
+  },
+  { files: ['**/*.{js,mjs}'], extends: [tseslint.configs.disableTypeChecked] },
   boundary(['src/game/**'], ['**/server/**', '**/web/**', '**/shared/**', 'node:*', 'react']),
   boundary(['src/shared/**'], ['**/server/**', '**/web/**', 'node:*', 'react', 'zod']),
   boundary(['src/web/**'], ['**/server/**', 'node:*', 'zod', '**/game/engine*', '**/game/bot*']),

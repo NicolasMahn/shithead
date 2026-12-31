@@ -43,6 +43,7 @@ function cardsIn(action: Action): ReadonlySet<number> {
   return action.type === 'swap' ? new Set([action.hand, action.open]) : NOTHING;
 }
 
+// eslint-disable-next-line complexity
 export function Table({
   room,
   game,
@@ -72,7 +73,8 @@ export function Table({
 
   useEffect(() => {
     document.title = isDue ? 'Du bist dran! · Shithead' : 'Shithead';
-    // Browsers refuse to vibrate, loudly, before the first tap.
+    // Browsers refuse to vibrate, loudly, before the first tap. Safari cannot vibrate at all.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (isDue && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(60);
     return () => {
       document.title = 'Shithead';
@@ -88,7 +90,10 @@ export function Table({
   const selected = [...hand, ...open].filter(({ id }) => raised.has(id));
   const chooseToPlay = (card: Card) => {
     const after = new Set(chosen);
-    if (after.delete(card.id)) return setChosen(after);
+    if (after.delete(card.id)) {
+      setChosen(after);
+      return;
+    }
     // Only equal cards go together, so another rank is a new choice.
     const isSameRank = selected.every(({ rank }) => rank === card.rank);
     setChosen(isSameRank ? after.add(card.id) : new Set([card.id]));

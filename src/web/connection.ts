@@ -141,7 +141,8 @@ export class RoomConnection {
       this.#socket = null;
       if (code === CLOSE_UNKNOWN) {
         window.clearTimeout(this.#timer);
-        return this.#update({ status: 'unknown' });
+        this.#update({ status: 'unknown' });
+        return;
       }
       if (code === CLOSE_NONSENSE) this.#update({ wish: null });
       this.#update({ status: 'connecting' });

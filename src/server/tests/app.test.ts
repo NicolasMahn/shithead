@@ -49,6 +49,8 @@ afterEach(async () => {
   rmSync(directory, { recursive: true });
 });
 
+// The caller names the shape it expects.
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 async function post<T>(path: string, body: unknown): Promise<{ status: number; body: T }> {
   const response = await fetch(address + path, {
     method: 'POST',
@@ -308,7 +310,7 @@ test('nobody counts as gone while they only connect', () => {
       { botDelayMs: 0, absentAfterMs: 5000, onChange: () => {} },
     );
     let seen: RoomView | null = null;
-    const latest = () => seen as RoomView | null;
+    const latest = () => seen;
     room.connect('anna', (message) => {
       if (message.type === 'room') seen = message.room;
     });
@@ -476,7 +478,7 @@ test('bots leave people the time to complete four of a kind', () => {
       { botDelayMs: 1000, absentAfterMs: 0, onChange: () => {} },
     );
     let seen: RoomView | null = null;
-    const latest = () => (seen as RoomView | null)?.game;
+    const latest = () => seen?.game;
     room.connect('anna', (message) => {
       if (message.type === 'room') seen = message.room;
     });
@@ -534,7 +536,7 @@ test('whoever leaves comes back to their own cards, even if nobody else was ther
   const back = new Client(code, token);
   await back.when(({ room }) => room !== null);
   assert.equal(back.room?.seat, first);
-  assert.deepEqual(back.room?.game, before);
+  assert.deepEqual(back.room.game, before);
 });
 
 test('a seat somebody left is given away last, and their late wishes no longer count', () => {

@@ -43,9 +43,14 @@ export function Join({ code, onSeated, onHome }: Props) {
     rememberSeat(code, token, name.trim());
     const isSeated = await joinTable(code, name.trim(), token, signal);
     if (signal.aborted) return;
-    if (isSeated) return onSeated(token);
+    if (isSeated) {
+      onSeated(token);
+      return;
+    }
     forgetSeat(code);
     const found = await invitationTo(code, signal);
+    // The visit can end while this asks.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (signal.aborted) return;
     setInvitation(found ?? 'missing');
     setBusy(false);
