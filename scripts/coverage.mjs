@@ -2,10 +2,11 @@
 //   node scripts/coverage.mjs unit       ->  coverage/unit/lcov.info
 //   node scripts/coverage.mjs browsers   ->  coverage/browsers/lcov.info
 import { spawnSync } from 'node:child_process';
-import { globSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { build } from 'esbuild';
-import { CoverageReport } from 'monocart-coverage-reports';
+import { existsSync, globSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build, transform } from 'esbuild';
+import { addScript, reachedLines } from './reached.mjs';
 
 const kind = process.argv[2];
 if (kind !== 'unit' && kind !== 'browsers') {
@@ -43,46 +44,71 @@ if (kind === 'unit') {
   run('npm', 'run', 'test:e2e', '--', '--project=chromium');
 }
 
-const report = new CoverageReport({
-  outputDir: directory,
-  clean: false,
-  logging: 'error',
-  reports: ['lcovonly', 'codecov'],
-  entryFilter: ({ url }) => /\/coverage\/unit\/tests\/|\/dist\/server\.mjs|\/assets\//.test(url),
-  sourceFilter: (path) =>
-    /(^|\/)src\/.*\.tsx?$/.test(path) && !/\/tests\/|node_modules\//.test(path),
-});
-await report.addFromDir(processes);
-if (kind === 'browsers') {
-  const sourceMapOf = ({ url }) =>
-    JSON.parse(readFileSync(join('dist/web', `${new URL(url).pathname}.map`), 'utf8'));
-  for (const file of readdirSync(pages)) {
-    const scripts = JSON.parse(readFileSync(join(pages, file), 'utf8'));
-    await report.add(scripts.map((script) => ({ ...script, sourceMap: sourceMapOf(script) })));
-  }
+/** The file in this repo behind a name in a source map, or null for code that is not measured. */
+function pathOf(source, base) {
+  const path = relative(
+    '',
+    source.startsWith('file:') ? fileURLToPath(source) : resolve(base, source),
+  );
+  return isMeasured(path) ? path : null;
 }
-await report.generate();
+const isMeasured = (path) => /^src\/.*\.tsx?$/.test(path) && !/\/tests\/|\.d\.ts$/.test(path);
+const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
-// codecov.json has every line, but calls one reached when it shows a button that nobody pressed.
-// lcov.info knows which functions never ran, so the line where one starts counts as missed.
-// Branches are left out: they would mostly report fallbacks like `?? []`, which the compiler asks
-// for and which never happen.
-const lcov = join(directory, 'lcov.info');
-const missed = new Set();
-for (const record of readFileSync(lcov, 'utf8').split('end_of_record')) {
-  const path = /^SF:(.*)$/m.exec(record)?.[1];
-  // Both lists have the same order. The names repeat: every `(event) => …` is called "event".
-  const calls = [...record.matchAll(/^FNDA:(\d+),/gm)].map(([, count]) => Number(count));
-  for (const [index, [, number]] of [...record.matchAll(/^FN:(\d+),/gm)].entries()) {
-    if (calls[index] === 0) missed.add(`${path}:${number}`);
+/** Which places of src each build ran. Two builds of one file cannot share: their maps differ. */
+const builds = new Map();
+function addBuild(script, functions) {
+  if (!builds.has(script)) builds.set(script, new Map());
+  addScript(builds.get(script), {
+    functions,
+    code: readFileSync(script, 'utf8'),
+    map: read(`${script}.map`),
+    pathOf: (source) => pathOf(source, dirname(script)),
+  });
+}
+
+for (const recording of readdirSync(processes)) {
+  for (const { url, functions } of read(join(processes, recording)).result) {
+    const script = url.startsWith('file:') && relative('', fileURLToPath(url));
+    // The rest are tools, and what a test itself imports. That is no use of the app.
+    if (script && /^(dist|coverage)\//.test(script) && existsSync(`${script}.map`))
+      addBuild(script, functions);
   }
 }
-const { coverage } = JSON.parse(readFileSync(join(directory, 'codecov.json'), 'utf8'));
-const records = Object.entries(coverage).map(([path, lines]) => [
-  `SF:${path}`,
-  ...Object.entries(lines).map(
-    ([number, hits]) => `DA:${number},${hits === 0 || missed.has(`${path}:${number}`) ? 0 : 1}`,
-  ),
-  'end_of_record\n',
-]);
-writeFileSync(lcov, records.map((record) => record.join('\n')).join(''));
+if (kind === 'browsers') {
+  for (const recording of readdirSync(pages)) {
+    for (const { url, functions } of read(join(pages, recording))) {
+      // Playwright's own scripts have no address.
+      if (!url.startsWith('http')) continue;
+      const script = join('dist/web', new URL(url).pathname);
+      if (existsSync(`${script}.map`)) addBuild(script, functions);
+    }
+  }
+}
+
+// Every file with nothing run yet. What no test loads, or what a build leaves out because nothing
+// uses it, would otherwise be missing from the report instead of missed.
+const nothing = new Map();
+for (const file of globSync('src/**/*.{ts,tsx}').filter(isMeasured)) {
+  const { code, map } = await transform(readFileSync(file, 'utf8'), {
+    loader: file.endsWith('x') ? 'tsx' : 'ts',
+    jsx: 'automatic',
+    sourcemap: true,
+    sourcefile: resolve(file),
+  });
+  addScript(nothing, {
+    functions: [],
+    code,
+    map: JSON.parse(map),
+    pathOf: (name) => pathOf(name, ''),
+  });
+}
+
+const records = [nothing, ...builds.values()].flatMap((places) =>
+  [...places].map(([path, lines]) => {
+    const reached = reachedLines(lines, readFileSync(path, 'utf8').split('\n'));
+    const hits = [...reached].map(([number, isReached]) => `DA:${number},${isReached ? 1 : 0}`);
+    return [`SF:${path}`, ...hits, 'end_of_record\n'].join('\n');
+  }),
+);
+writeFileSync(join(directory, 'lcov.info'), records.join(''));
